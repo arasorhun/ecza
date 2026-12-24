@@ -37,6 +37,12 @@ interface MedicineDao {
     @Query("SELECT * FROM medicines WHERE id = :id")
     suspend fun find(id: String): Medicine?
 
+    @Query("SELECT * FROM medicines")
+    suspend fun all(): List<Medicine>
+
+    @Query("UPDATE medicines SET cabinetId = :cabinetId")
+    suspend fun moveAll(cabinetId: String)
+
     @Upsert
     suspend fun upsert(medicine: Medicine)
 }

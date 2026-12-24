@@ -18,6 +18,12 @@ class BoxReaderTest {
         assertEquals("Tablet", BoxText.form(listOf("20 Film Kaplı Tablet")))
     }
 
+    @Test fun findsIngredient() {
+        assertEquals(listOf("Hiyosin-N-butilbromür"), BoxText.ingredients(listOf("BUSCOPAN", "hiyosin-N-butilbromür")))
+        assertEquals(listOf("Levosetirizin"), BoxText.ingredients(listOf("Levosetirizin 5 mg")))
+        assertEquals(listOf("Xyzol sitrat"), BoxText.ingredients(listOf("Etkin madde: Xyzol sitrat")))
+    }
+
     @Test fun expiryIgnoresProductionDate() {
         assertEquals("06/2027", BoxText.expiry(listOf("ÜRT: 06/2024", "SKT: 06/2027")))
         assertEquals("", BoxText.expiry(listOf("ÜRT 06.2024")))

@@ -76,6 +76,7 @@ fun ScanScreen(onDone: (ScanInfo, Bitmap?) -> Unit, onManual: () -> Unit) {
                     Text(name.ifEmpty { "İlaç adı aranıyor…" }, style = MaterialTheme.typography.titleLarge)
                     val details = listOf(info.strength, info.form).filter { it.isNotEmpty() }.joinToString(" · ")
                     if (details.isNotEmpty()) Text(details)
+                    if (info.ingredient.isNotEmpty()) Text("Etken madde: ${info.ingredient}")
                     Text(
                         if (info.expiry.isEmpty()) "Son kullanma için kutunun tarihli yüzünü gösterin"
                         else "Son kullanma: ${info.expiry}",
@@ -84,6 +85,7 @@ fun ScanScreen(onDone: (ScanInfo, Bitmap?) -> Unit, onManual: () -> Unit) {
                 }
             }
         }
+        if (info.alternatives.isNotEmpty()) Text("Ad yanlışsa doğrusuna dokunun:")
         if (info.alternatives.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf(info.name) + info.alternatives).forEach { option ->
                 SuggestionChip(onClick = { chosen = option }, label = { Text(option) })

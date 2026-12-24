@@ -26,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,17 +63,40 @@ fun FamilyScreen(me: Profile, vm: PairingViewModel, onBack: () -> Unit) {
             Text("Aile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Text(me.cabinetName, style = MaterialTheme.typography.headlineSmall)
-        Text("${me.name} · yönetici", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${me.name} · ${if (me.admin) "yönetici" else "üye"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            "Eşleştirme şimdilik denemedir: ilaçlarınız henüz diğer telefona aktarılmaz.",
+            "Katılan kişi dolaptaki ilaçları alır. Sonradan yapılan değişiklikler henüz kendiliğinden aktarılmaz.",
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        PairScreen(state, vm)
+        PairScreen(state, vm, canInvite = true)
+    }
+}
+
+/** İlk açılışta mevcut bir aileye katılma. */
+@Composable
+fun JoinScreen(me: Profile, vm: PairingViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val back = { if (state != PairState.Idle) vm.cancel() else { vm.forgetName(); Unit } }
+    BackHandler { back() }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+            Text("Aileye katıl", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        Text(
+            "${me.name}, dolabı kurmuş kişinin telefonunda sağ üstteki kişi simgesine, sonra “Aile üyesi ekle”ye basılsın. Çıkan kodu okutun.",
+            textAlign = TextAlign.Center,
+        )
+        PairScreen(state, vm, canInvite = false)
     }
 }
 
 @Composable
-private fun PairScreen(state: PairState, vm: PairingViewModel) {
+private fun PairScreen(state: PairState, vm: PairingViewModel, canInvite: Boolean) {
     val context = LocalContext.current
     var bluetoothOff by rememberSaveable { mutableStateOf(false) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,7 +138,7 @@ private fun PairScreen(state: PairState, vm: PairingViewModel) {
 
     when (state) {
         PairState.Idle -> {
-            BigButton("Aile üyesi ekle") { start("host") }
+            if (canInvite) BigButton("Aile üyesi ekle") { start("host") }
             BigButton("QR ile aileye katıl") { start("join") }
             if (bluetoothOff) Text(
                 "Eşleştirme için Bluetooth açık olmalı.",
@@ -141,12 +163,9 @@ private fun PairScreen(state: PairState, vm: PairingViewModel) {
             if (state.accepted) Busy("Diğer telefonun onayı bekleniyor…")
             else BigButton("Onayla") { vm.accept() }
         }
-        PairState.Transferring -> Busy("Veri aktarılıyor…")
-        is PairState.Sent -> Text("Örnek veri ${state.peer} adlı kişinin telefonuna ulaştı.")
-        is PairState.Received -> {
-            Text("${state.from} telefonundan gelen veri:")
-            Text(state.json, fontFamily = FontFamily.Monospace, modifier = Modifier.fillMaxWidth())
-        }
+        PairState.Transferring -> Busy("Dolap aktarılıyor…")
+        is PairState.Sent -> Text("${state.peer} aileye katıldı. ${state.count} ilaç gönderildi.")
+        is PairState.Received -> Text("${state.from} adlı kişinin dolabına katıldınız. Dolapta ${state.count} ilaç var.")
         is PairState.Failed -> Text(state.message, color = MaterialTheme.colorScheme.error)
     }
 

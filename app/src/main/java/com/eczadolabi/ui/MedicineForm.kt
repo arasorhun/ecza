@@ -43,7 +43,7 @@ fun MedicineForm(
     var name by rememberSaveable { mutableStateOf(pick(existing?.name, scan?.name)) }
     var strength by rememberSaveable { mutableStateOf(pick(existing?.strength, scan?.strength)) }
     var form by rememberSaveable { mutableStateOf(pick(existing?.form, scan?.form)) }
-    var ingredient by rememberSaveable { mutableStateOf(existing?.ingredient ?: "") }
+    var ingredient by rememberSaveable { mutableStateOf(pick(existing?.ingredient, scan?.ingredient)) }
     var manufacturer by rememberSaveable { mutableStateOf(existing?.manufacturer ?: "") }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
     var expiry by rememberSaveable { mutableStateOf(pick(existing?.expiry, scan?.expiry)) }

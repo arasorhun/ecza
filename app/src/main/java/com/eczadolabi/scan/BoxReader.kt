@@ -12,6 +12,7 @@ data class TextLine(
 
 data class ScanInfo(
     val name: String = "",
+    val ingredient: String = "",
     val alternatives: List<String> = emptyList(),
     val strength: String = "",
     val form: String = "",
@@ -29,6 +30,37 @@ object BoxText {
         "mg", "ml", "mcg", "skt", "exp", "lot", "parti", "seri", "urt", "recete", "receteyle", "satilir",
         "kullanim", "agizdan", "alinir", "etkin", "madde", "adet", "cocuk", "yetiskin", "ilac", "oral", "cozelti",
     )
+
+    private val INGREDIENTS = listOf(
+        "Hiyosin-N-butilbromür", "Parasetamol", "İbuprofen", "Amoksisilin", "Klavulanik asit", "Diklofenak",
+        "Naproksen", "Flurbiprofen", "Deksketoprofen", "Asetilsalisilik asit", "Metamizol", "Pantoprazol",
+        "Lansoprazol", "Esomeprazol", "Omeprazol", "Rabeprazol", "Famotidin", "Domperidon", "Metoklopramid",
+        "Trimebutin", "Simetikon", "Loperamid", "Levosetirizin", "Setirizin", "Desloratadin", "Loratadin",
+        "Klorfeniramin", "Feniramin", "Psödoefedrin", "Fenilefrin", "Dekstrometorfan", "Guaifenesin",
+        "Ambroksol", "Asetilsistein", "Bromheksin", "Salbutamol", "Montelukast", "Budesonid", "Metformin",
+        "Gliklazid", "Amlodipin", "Ramipril", "Perindopril", "Valsartan", "Losartan", "Kandesartan",
+        "Metoprolol", "Nebivolol", "Bisoprolol", "Hidroklorotiyazid", "İndapamid", "Furosemid",
+        "Atorvastatin", "Rosuvastatin", "Klopidogrel", "Levotiroksin", "Metilprednizolon", "Prednizolon",
+        "Sefuroksim", "Sefiksim", "Azitromisin", "Klaritromisin", "Siprofloksasin", "Levofloksasin",
+        "Fosfomisin", "Metronidazol", "Nitrofurantoin", "Flukonazol", "Asiklovir", "Sertralin",
+        "Essitalopram", "Fluoksetin", "Tiyokolşikosid", "Tizanidin", "Benzidamin", "Klorheksidin",
+        "Ksilometazolin", "Oksimetazolin", "Kafein", "Kolekalsiferol", "Siyanokobalamin", "Folik asit",
+    )
+    private val LABEL = Regex("""et[kd](in|en)\s+madde(si|ler|leri)?\s*[:\-]\s*(.+)""")
+
+    /** Bilinen etken madde adlarını, yoksa "Etkin madde:" etiketinin yanındakini döner. */
+    fun ingredients(lines: List<String>): List<String> {
+        val all = key(lines.joinToString(" "))
+        val known = INGREDIENTS.filter { key(it) in all }
+        // "Setirizin", "Levosetirizin" içinde de geçer; uzun olan kalır.
+        val distinct = known.filter { a -> known.none { b -> b != a && key(a) in key(b) } }
+        if (distinct.isNotEmpty()) return distinct.take(3)
+        return lines.mapNotNull { line ->
+            val match = LABEL.find(TurkishSearch.fold(line)) ?: return@mapNotNull null
+            val value = line.substring(match.groups[3]!!.range.first).trim()
+            value.takeIf { it.count(Char::isLetter) >= 4 }
+        }.take(1)
+    }
 
     /** Satır ilaç adı olabilecekse temizlenmiş adı, değilse null döner. */
     fun nameIn(text: String): String? {
@@ -102,6 +134,7 @@ class ScanSession {
 
     private val candidates = LinkedHashMap<String, Candidate>()
     private var strength = ""
+    private val ingredients = LinkedHashSet<String>()
     private var form = ""
     private var expiry = ""
 
@@ -111,6 +144,7 @@ class ScanSession {
         BoxText.expiry(texts).let { if (it.isNotEmpty()) expiry = it }
         if (strength.isEmpty()) strength = BoxText.strength(texts)
         if (form.isEmpty()) form = BoxText.form(texts)
+        ingredients += BoxText.ingredients(texts)
 
         val improved = mutableSetOf<String>()
         // Kutuda ad genellikle en büyük yazıdır.
@@ -137,10 +171,14 @@ class ScanSession {
     fun bestKeys(): List<String> = ranked().take(4).map { it.key }
 
     fun info(): ScanInfo {
-        val top = ranked().filter { it.value.seen >= 2 }.take(4).map { it.value }
+        // Etken madde satırı ad seçeneği olarak sunulmaz (başka aday varsa).
+        val seen = ranked().filter { it.value.seen >= 2 }.map { it.value }
+        val brands = seen.filterNot { c -> ingredients.any { BoxText.key(it) in BoxText.key(c.name) } }
+        val top = brands.ifEmpty { seen }.take(4)
         val first = top.firstOrNull()
         return ScanInfo(
             name = first?.name ?: "",
+            ingredient = ingredients.take(3).joinToString(" + "),
             alternatives = top.drop(1).map { it.name },
             strength = strength, form = form, expiry = expiry,
             stable = (first?.seen ?: 0) >= 3,

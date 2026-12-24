@@ -37,7 +37,11 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
             val me = profileState.profile
             when {
                 !profileState.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                me == null -> Welcome(pairing::createCabinet)
+                me == null -> Welcome(
+                    onCreate = { name, cabinetName -> pairing.createCabinet(name, cabinetName) },
+                    onJoin = { pairing.createProfile(it) },
+                )
+                me.cabinetId.isEmpty() -> JoinScreen(me, pairing)
                 route == FAMILY -> FamilyScreen(me, pairing) { pairing.cancel(); route = HOME }
                 route == SCAN || route.startsWith(SCAN_FOR) -> {
                     val target = if (route == SCAN) NEW else EDIT + route.removePrefix(SCAN_FOR)
@@ -83,7 +87,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                     onQuery = { query = it },
                     onAdd = { cabinet.clearScan(); route = SCAN },
                     onOpen = { route = EDIT + it },
-                    onFamily = { route = FAMILY },
+                    onFamily = { pairing.cancel(); route = FAMILY },
                 )
             }
         }
@@ -91,9 +95,11 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
 }
 
 @Composable
-private fun Welcome(onCreate: (String, String) -> Unit) {
+private fun Welcome(onCreate: (String, String) -> Unit, onJoin: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var cabinetName by rememberSaveable { mutableStateOf("Bizim Dolap") }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    BackHandler(creating) { creating = false }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -103,7 +109,7 @@ private fun Welcome(onCreate: (String, String) -> Unit) {
         Image(painterResource(R.drawable.ic_launcher), null, Modifier.size(96.dp))
         Text("Ecza Dolabım", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text(
-            "Evdeki ilaçlar tek yerde. Bilgiler yalnız bu telefonda.",
+            "Evdeki ilaçlar tek yerde. Bilgiler yalnız ailenizin telefonlarında.",
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
@@ -111,14 +117,19 @@ private fun Welcome(onCreate: (String, String) -> Unit) {
             name, { name = it.take(30) }, Modifier.fillMaxWidth(),
             label = { Text("Adınız") }, singleLine = true,
         )
-        OutlinedTextField(
+        if (creating) OutlinedTextField(
             cabinetName, { cabinetName = it.take(40) }, Modifier.fillMaxWidth(),
             label = { Text("Dolabın adı") }, singleLine = true,
         )
         Button(
-            onClick = { onCreate(name, cabinetName) },
+            onClick = { if (creating) onCreate(name, cabinetName) else creating = true },
             modifier = Modifier.fillMaxWidth().height(60.dp),
             enabled = name.isNotBlank(),
-        ) { Text("Dolabımı oluştur", style = MaterialTheme.typography.titleMedium) }
+        ) { Text(if (creating) "Dolabımı oluştur" else "Yeni dolap kur", style = MaterialTheme.typography.titleMedium) }
+        if (!creating) OutlinedButton(
+            onClick = { onJoin(name) },
+            modifier = Modifier.fillMaxWidth().height(60.dp),
+            enabled = name.isNotBlank(),
+        ) { Text("Ailemin dolabına katıl", style = MaterialTheme.typography.titleMedium) }
     }
 }

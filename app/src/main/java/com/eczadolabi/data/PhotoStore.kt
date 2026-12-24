@@ -11,6 +11,11 @@ class PhotoStore(context: Context) {
 
     fun file(name: String) = File(folder, name)
 
+    fun write(name: String, bytes: ByteArray) {
+        folder.mkdirs()
+        file(name).writeBytes(bytes)
+    }
+
     fun save(bitmap: Bitmap): String {
         folder.mkdirs()
         val name = UUID.randomUUID().toString() + ".jpg"
