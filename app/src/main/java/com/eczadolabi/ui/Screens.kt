@@ -1,11 +1,6 @@
 package com.eczadolabi.ui
 
-import android.Manifest
-import android.graphics.Bitmap
-import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,148 +10,115 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
+import com.eczadolabi.R
+import com.eczadolabi.scan.ScanScreen
 
-private fun nearbyPermissions(): Array<String> = when {
-    Build.VERSION.SDK_INT >= 33 -> arrayOf(
-        Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT,
-        Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.NEARBY_WIFI_DEVICES,
-    )
-    Build.VERSION.SDK_INT >= 31 -> arrayOf(
-        Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT,
-        Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.ACCESS_FINE_LOCATION,
-        Manifest.permission.ACCESS_COARSE_LOCATION,
-    )
-    Build.VERSION.SDK_INT >= 29 -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-    else -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
-}
+private const val HOME = "home"
+private const val FAMILY = "family"
+private const val NEW = "new"
+private const val EDIT = "edit:"
+private const val SCAN = "scan"
+private const val SCAN_FOR = "scanfor:"
 
 @Composable
-fun App(vm: PairingViewModel) {
-    val profile by vm.profile.collectAsStateWithLifecycle()
-    val state by vm.state.collectAsStateWithLifecycle()
+fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
+    val profileState by pairing.profile.collectAsStateWithLifecycle()
+    val medicines by cabinet.medicines.collectAsStateWithLifecycle()
+    var route by rememberSaveable { mutableStateOf(HOME) }
+    var query by rememberSaveable { mutableStateOf("") }
 
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text("Ecza Dolabım", style = MaterialTheme.typography.headlineMedium)
-            val me = profile.profile
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(Modifier.safeDrawingPadding()) {
+            val me = profileState.profile
             when {
-                !profile.loaded -> CircularProgressIndicator()
-                me == null -> NameScreen(vm::saveName)
-                else -> PairScreen(me.name, state, vm)
+                !profileState.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                me == null -> Welcome(pairing::createCabinet)
+                route == FAMILY -> FamilyScreen(me, pairing) { pairing.cancel(); route = HOME }
+                route == SCAN || route.startsWith(SCAN_FOR) -> {
+                    val target = if (route == SCAN) NEW else EDIT + route.removePrefix(SCAN_FOR)
+                    BackHandler { route = if (route == SCAN) HOME else target }
+                    ScanScreen(
+                        onDone = { info, picture ->
+                            cabinet.scan = info
+                            cabinet.scanPicture = picture
+                            route = target
+                        },
+                        onManual = { route = target },
+                    )
+                }
+                route == NEW -> {
+                    val back = { cabinet.clearScan(); route = HOME }
+                    BackHandler { back() }
+                    MedicineForm(
+                        null, cabinet.scan, cabinet.scanPicture,
+                        onScan = { route = SCAN },
+                        onBack = back,
+                        onDelete = null,
+                    ) {
+                        cabinet.save(null, it, me)
+                        route = HOME
+                    }
+                }
+                route.startsWith(EDIT) -> {
+                    val back = { cabinet.clearScan(); route = HOME }
+                    BackHandler { back() }
+                    val item = medicines?.firstOrNull { it.id == route.removePrefix(EDIT) }
+                    if (item != null) MedicineForm(
+                        item, cabinet.scan, cabinet.scanPicture,
+                        onScan = { route = SCAN_FOR + item.id },
+                        onBack = back,
+                        onDelete = { cabinet.delete(item.id, me); back() },
+                    ) {
+                        cabinet.save(item.id, it, me)
+                        route = HOME
+                    }
+                }
+                else -> Home(
+                    me, medicines, query,
+                    onQuery = { query = it },
+                    onAdd = { cabinet.clearScan(); route = SCAN },
+                    onOpen = { route = EDIT + it },
+                    onFamily = { route = FAMILY },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun NameScreen(onSave: (String) -> Unit) {
+private fun Welcome(onCreate: (String, String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    Text("Bu telefonu kim kullanıyor?")
-    OutlinedTextField(name, { name = it.take(30) }, label = { Text("Adınız (ör. Anne)") }, singleLine = true)
-    BigButton("Kaydet", enabled = name.isNotBlank()) { onSave(name) }
-}
-
-@Composable
-private fun PairScreen(name: String, state: PairState, vm: PairingViewModel) {
-    var pending by rememberSaveable { mutableStateOf<String?>(null) }
-    var denied by rememberSaveable { mutableStateOf(false) }
-
-    val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
-        result.contents?.let(vm::join)
+    var cabinetName by rememberSaveable { mutableStateOf("Bizim Dolap") }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Spacer(Modifier.height(32.dp))
+        Image(painterResource(R.drawable.ic_launcher), null, Modifier.size(96.dp))
+        Text("Ecza Dolabım", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "Evdeki ilaçlar tek yerde. Bilgiler yalnız bu telefonda.",
+            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            name, { name = it.take(30) }, Modifier.fillMaxWidth(),
+            label = { Text("Adınız") }, singleLine = true,
+        )
+        OutlinedTextField(
+            cabinetName, { cabinetName = it.take(40) }, Modifier.fillMaxWidth(),
+            label = { Text("Dolabın adı") }, singleLine = true,
+        )
+        Button(
+            onClick = { onCreate(name, cabinetName) },
+            modifier = Modifier.fillMaxWidth().height(60.dp),
+            enabled = name.isNotBlank(),
+        ) { Text("Dolabımı oluştur", style = MaterialTheme.typography.titleMedium) }
     }
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        denied = grants.values.any { !it }
-        if (!denied) when (pending) {
-            "host" -> vm.host()
-            "join" -> scanner.launch(
-                ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                    .setPrompt("Diğer telefondaki QR kodu okutun")
-                    .setBeepEnabled(false).setOrientationLocked(false)
-            )
-        }
-        pending = null
-    }
-    fun start(action: String) {
-        pending = action
-        permissions.launch(nearbyPermissions())
-    }
-
-    BackHandler(state != PairState.Idle) { vm.cancel() }
-
-    when (state) {
-        PairState.Idle -> {
-            Text("Merhaba, $name")
-            BigButton("Aile üyesi ekle") { start("host") }
-            BigButton("QR ile aileye katıl") { start("join") }
-            if (denied) Text(
-                "Yakındaki cihaz izinleri verilmedi. Telefon ayarlarından uygulama izinlerini açın.",
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        is PairState.ShowingQr -> {
-            Text("Diğer telefonda “QR ile aileye katıl”a basıp bu kodu okutun.", textAlign = TextAlign.Center)
-            val bitmap = remember(state.qr) { qrBitmap(state.qr) }
-            Image(bitmap.asImageBitmap(), "Davet QR kodu", Modifier.fillMaxWidth().aspectRatio(1f))
-            Text("Kalan süre: ${state.secondsLeft} sn")
-        }
-        PairState.Searching -> Busy("Diğer telefon aranıyor…")
-        is PairState.Confirm -> {
-            Text("${state.peer} ile eşleşilsin mi?", style = MaterialTheme.typography.titleLarge)
-            Text("İki telefonda da aynı sayı görünmeli:")
-            Text(state.digits, style = MaterialTheme.typography.displayMedium)
-            if (state.accepted) Busy("Diğer telefonun onayı bekleniyor…")
-            else BigButton("Onayla") { vm.accept() }
-        }
-        PairState.Transferring -> Busy("Veri aktarılıyor…")
-        is PairState.Sent -> Text("Örnek veri ${state.peer} adlı kişinin telefonuna ulaştı.")
-        is PairState.Received -> {
-            Text("${state.from} telefonundan gelen veri:")
-            Text(state.json, fontFamily = FontFamily.Monospace, modifier = Modifier.fillMaxWidth())
-        }
-        is PairState.Failed -> Text(state.message, color = MaterialTheme.colorScheme.error)
-    }
-
-    if (state != PairState.Idle) {
-        val done = state is PairState.Sent || state is PairState.Received || state is PairState.Failed
-        OutlinedButton(onClick = vm::cancel, Modifier.fillMaxWidth().height(56.dp)) {
-            Text(if (done) "Ana ekrana dön" else "İptal")
-        }
-    }
-}
-
-@Composable
-private fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().height(64.dp), enabled = enabled) {
-        Text(text, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-@Composable
-private fun Busy(text: String) {
-    CircularProgressIndicator()
-    Text(text, textAlign = TextAlign.Center)
-}
-
-/** Beyaz kenarlıklı siyah-beyaz QR; karanlık temada da okunur. */
-private fun qrBitmap(text: String, size: Int = 640): Bitmap {
-    val hints = mapOf(EncodeHintType.CHARACTER_SET to "UTF-8", EncodeHintType.MARGIN to 4)
-    val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size, hints)
-    val pixels = IntArray(size * size) {
-        if (matrix.get(it % size, it / size)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-    }
-    return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
 }

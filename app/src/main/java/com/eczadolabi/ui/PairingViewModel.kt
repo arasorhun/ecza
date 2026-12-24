@@ -43,7 +43,8 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
     private var link: NearbyLink? = null
     private var timer: Job? = null
 
-    fun saveName(name: String) = viewModelScope.launch { repo.save(name) }
+    fun createCabinet(name: String, cabinet: String) =
+        viewModelScope.launch { repo.createCabinet(name, cabinet) }
 
     fun cancel() {
         timer?.cancel()

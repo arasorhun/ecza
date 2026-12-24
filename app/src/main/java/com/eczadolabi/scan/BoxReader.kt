@@ -1,0 +1,149 @@
+package com.eczadolabi.scan
+
+import com.eczadolabi.search.TurkishSearch
+import kotlin.math.abs
+
+/** Karedeki bir yazı satırı (dik tutulmuş görüntü koordinatlarında). */
+data class TextLine(
+    val text: String,
+    val left: Int, val top: Int, val right: Int, val bottom: Int,
+    val angle: Float, val confidence: Float,
+)
+
+data class ScanInfo(
+    val name: String = "",
+    val alternatives: List<String> = emptyList(),
+    val strength: String = "",
+    val form: String = "",
+    /** "AA/YYYY" */
+    val expiry: String = "",
+    /** Aynı ad en az 3 karede okundu. */
+    val stable: Boolean = false,
+)
+
+object BoxText {
+    private val STRENGTH = Regex("""\b\d+([.,]\d+)?\s?(mg|mcg|µg|g|ml|iu)(\s?/\s?\d*([.,]\d+)?\s?(ml|g|doz))?(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    private val DATE = Regex("""(?<!\d)(0[1-9]|1[0-2])\s?[/.\-]\s?(20[2-4]\d)(?!\d)""")
+    private val SKIP = setOf(
+        "tablet", "tabletler", "kapsul", "film", "kapli", "surup", "damla", "krem", "sprey", "jel", "merhem",
+        "mg", "ml", "mcg", "skt", "exp", "lot", "parti", "seri", "urt", "recete", "receteyle", "satilir",
+        "kullanim", "agizdan", "alinir", "etkin", "madde", "adet", "cocuk", "yetiskin", "ilac", "oral", "cozelti",
+    )
+
+    /** Satır ilaç adı olabilecekse temizlenmiş adı, değilse null döner. */
+    fun nameIn(text: String): String? {
+        val cleaned = STRENGTH.replace(text, " ").replace(Regex("""[®™©*]"""), "")
+            .split(Regex("""\s+""")).filter { it.isNotBlank() }
+        val words = cleaned.filter { w -> TurkishSearch.fold(w).filter(Char::isLetter) !in SKIP }
+        val name = words.joinToString(" ").trim(' ', '-', '.', ',', ':')
+        val letters = name.count(Char::isLetter)
+        return if (letters >= 3 && letters * 2 >= name.length && name.length <= 40) name else null
+    }
+
+    fun key(name: String) = TurkishSearch.fold(name).filter(Char::isLetterOrDigit)
+
+    /** Büyük, düz, ortada, kesilmemiş ve net yazı yüksek puan alır. */
+    fun score(line: TextLine, width: Int, height: Int, sharpness: Float): Float {
+        val size = (line.bottom - line.top).toFloat() / height
+        val straight = (1f - abs(line.angle) / 45f).coerceIn(0.1f, 1f)
+        val dx = abs((line.left + line.right) / 2f - width / 2f) / width
+        val dy = abs((line.top + line.bottom) / 2f - height / 2f) / height
+        val centered = (1f - dx - dy).coerceIn(0.2f, 1f)
+        val cut = line.left <= 2 || line.right >= width - 2 || line.top <= 2 || line.bottom >= height - 2
+        val whole = if (cut) 0.3f else 1f
+        val sharp = (sharpness / 400f).coerceIn(0.1f, 1f)
+        return size * straight * centered * whole * sharp * line.confidence.coerceIn(0.1f, 1f)
+    }
+
+    fun strength(lines: List<String>): String = lines.firstNotNullOfOrNull { STRENGTH.find(it)?.value } ?: ""
+
+    fun form(lines: List<String>): String {
+        val all = TurkishSearch.fold(lines.joinToString(" "))
+        return listOf(
+            "tablet" to "Tablet", "kapsul" to "Kapsül", "surup" to "Şurup", "damla" to "Damla",
+            "krem" to "Krem", "sprey" to "Sprey",
+        ).firstOrNull { it.first in all }?.second ?: ""
+    }
+
+    /** Üretim tarihi satırlarını atlar; birden çok tarih varsa en ileri olanı seçer. */
+    fun expiry(lines: List<String>): String = lines
+        .filterNot { line ->
+            val f = TurkishSearch.fold(line)
+            ("urt" in f || "uretim" in f || "mfg" in f) && "skt" !in f && "exp" !in f
+        }
+        .flatMap { DATE.findAll(it).toList() }
+        .map { it.groupValues[2] + it.groupValues[1] }
+        .maxOrNull()
+        ?.let { it.substring(4) + "/" + it.substring(0, 4) } ?: ""
+
+    /** Laplace değişintisi: bulanık görüntüde küçük çıkar. */
+    fun sharpness(gray: IntArray, width: Int, height: Int): Float {
+        if (width < 3 || height < 3) return 0f
+        var sum = 0.0
+        var squares = 0.0
+        for (y in 1 until height - 1) for (x in 1 until width - 1) {
+            val i = y * width + x
+            val v = (4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - width] - gray[i + width]).toDouble()
+            sum += v
+            squares += v * v
+        }
+        val n = (width - 2) * (height - 2)
+        return (squares / n - (sum / n) * (sum / n)).toFloat()
+    }
+}
+
+/** Kareler boyunca okunanları biriktirir. Tek iş parçacığından çağrılır. */
+class ScanSession {
+    private class Candidate(var name: String) {
+        var total = 0f
+        var best = 0f
+        var seen = 0
+    }
+
+    private val candidates = LinkedHashMap<String, Candidate>()
+    private var strength = ""
+    private var form = ""
+    private var expiry = ""
+
+    /** Bu karede en iyi görüntüsü yenilenen adların anahtarlarını döner. */
+    fun add(lines: List<TextLine>, width: Int, height: Int, sharpness: (TextLine) -> Float): Set<String> {
+        val texts = lines.map { it.text }
+        BoxText.expiry(texts).let { if (it.isNotEmpty()) expiry = it }
+        if (strength.isEmpty()) strength = BoxText.strength(texts)
+        if (form.isEmpty()) form = BoxText.form(texts)
+
+        val improved = mutableSetOf<String>()
+        // Kutuda ad genellikle en büyük yazıdır.
+        lines.sortedByDescending { it.bottom - it.top }
+            .mapNotNull { line -> BoxText.nameIn(line.text)?.let { line to it } }
+            .take(3)
+            .forEach { (line, name) ->
+                val score = BoxText.score(line, width, height, sharpness(line))
+                val key = BoxText.key(name)
+                val c = candidates.getOrPut(key) { Candidate(name) }
+                c.seen++
+                c.total += score
+                if (score > c.best) {
+                    c.best = score
+                    c.name = name
+                    improved += key
+                }
+            }
+        return improved
+    }
+
+    private fun ranked() = candidates.entries.sortedByDescending { it.value.total }
+
+    fun bestKeys(): List<String> = ranked().take(4).map { it.key }
+
+    fun info(): ScanInfo {
+        val top = ranked().filter { it.value.seen >= 2 }.take(4).map { it.value }
+        val first = top.firstOrNull()
+        return ScanInfo(
+            name = first?.name ?: "",
+            alternatives = top.drop(1).map { it.name },
+            strength = strength, form = form, expiry = expiry,
+            stable = (first?.seen ?: 0) >= 3,
+        )
+    }
+}

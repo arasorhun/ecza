@@ -9,6 +9,10 @@ nearby = "19.3.0"
 zxingEmbedded = "4.3.0"
 zxingCore = "3.4.1"
 junit = "4.13.2"
+room = "2.6.1"
+ksp = "2.0.21-1.0.28"
+camerax = "1.4.1"
+mlkitText = "16.0.1"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -22,8 +26,17 @@ nearby = { module = "com.google.android.gms:play-services-nearby", version.ref =
 zxing-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxingEmbedded" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxingCore" }
 junit = { module = "junit:junit", version.ref = "junit" }
+compose-icons = { module = "androidx.compose.material:material-icons-core" }
+room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 
 [plugins]
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

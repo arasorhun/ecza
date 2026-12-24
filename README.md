@@ -1,9 +1,7 @@
-# Ecza Dolabım – Eşleştirme prototipi (0.1)
+# Ecza Dolabım 0.3
 
-İki Android telefon arasında internetsiz QR eşleştirme ve örnek JSON aktarımı
-(şartname, bölüm 17). Android 8.0+ ve Google Play Hizmetleri gerekir.
-
-**Durum: kaynak kod henüz Android için derlenmedi ve telefonda denenmedi.**
+Aile dolabı oluşturma, ilaç ekleme/listeleme/düzenleme/silme, arama, canlı kamerayla kutu okuma ve eşleştirme denemesi.
+Android 8.0+ ve Google Play Hizmetleri gerekir. Eşleştirme için Bluetooth açık olmalı.
 
 ## APK nasıl alınır?
 
@@ -21,10 +19,11 @@ Klasörü açın, eşitleme bitince Build > Build APK(s).
 
 ## Kurulum
 APK'yı iki telefona da kopyalayıp açın; "bilinmeyen kaynaklardan yükleme" iznini verin.
-Her GitHub derlemesi farklı bir test anahtarıyla imzalanır; yeni sürümden önce eskisini kaldırın.
+0.1 kuruluysa bir kez kaldırın. Sonraki sürümler sabit test anahtarı (`app/debug.keystore`) sayesinde
+üzerine kurulur ve kayıtlar kalır. Bu anahtar yayın için kullanılmaz; depoyu "Private" yapın.
 
 ## Kullanım
-1. İki telefonda da bir ad kaydedin.
+1. İki telefonda da dolabınızı oluşturun, sağ üstteki kişi simgesine dokunun.
 2. Birinci: "Aile üyesi ekle". İkinci: "QR ile aileye katıl".
 3. İki ekrandaki sayı aynıysa ikisinde de "Onayla".
 

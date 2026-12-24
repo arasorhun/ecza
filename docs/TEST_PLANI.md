@@ -16,3 +16,19 @@ Her senaryoda: Bluetooth açık, mobil veri KAPALI. Android 12 ve öncesinde Kon
 | 10 | Ekran karanlık temada | QR okunur | | |
 
 Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesajı aynen yazın.
+
+## Aşama 1 testleri
+1. Dolap oluştur, uygulamayı kapatıp aç: dolap duruyor.
+2. Yalnız adla ilaç ekle; sonra doz ve biçim ekleyip düzenle.
+3. "agri" yazınca "Ağrı Kesici" bulunuyor.
+4. İlacı sil (onay sorulmalı); uygulama yeniden açılınca geri gelmiyor.
+5. Uçak modunda 2–4 aynen çalışıyor.
+6. Bluetooth kapalıyken "Aile üyesi ekle": açma isteği ya da uyarı çıkıyor.
+
+## Kamera testleri (0.3)
+1. 0.2 üzerine kurulunca eski ilaçlar duruyor.
+2. İnternet kapalıyken kutuyu tutunca ad, doz ve resim geliyor.
+3. Kutu çevrilip tarih gösterilince SKT doluyor.
+4. Kaydedilen ilacın yanında kutu resmi görünüyor.
+5. Kamera izni reddedilince elle ekleme çalışıyor.
+6. Beş farklı kutu deneyip yanlış okunan adları not edin.

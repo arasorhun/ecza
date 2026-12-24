@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -11,8 +12,18 @@ android {
         applicationId = "com.eczadolabi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1-prototip"
+        versionCode = 3
+        versionName = "0.3"
+    }
+    // Sabit test anahtarı: yeni APK, veriler silinmeden eskisinin üzerine kurulur.
+    // Yayın için KULLANILMAZ.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -33,5 +44,13 @@ dependencies {
     implementation(libs.nearby)
     implementation(libs.zxing.embedded)
     implementation(libs.zxing.core)
+    implementation(libs.compose.icons)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
+    implementation(libs.mlkit.text)
     testImplementation(libs.junit)
 }
