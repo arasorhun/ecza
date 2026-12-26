@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.eczadolabi.sync.SyncEngine
 import com.eczadolabi.ui.App
 import com.eczadolabi.ui.CabinetViewModel
 import com.eczadolabi.ui.EczaTheme
@@ -22,5 +23,16 @@ class MainActivity : ComponentActivity() {
         // Eşleştirme sırasında ekran kapanıp bağlantıyı kesmesin.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent { EczaTheme { App(viewModel, cabinet) } }
+    }
+
+    // Eşitleme yalnız uygulama ekrandayken çalışır.
+    override fun onStart() {
+        super.onStart()
+        SyncEngine.get(this).onVisible()
+    }
+
+    override fun onStop() {
+        SyncEngine.get(this).onHidden()
+        super.onStop()
     }
 }

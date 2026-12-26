@@ -34,6 +34,9 @@ interface MedicineDao {
     @Query("SELECT * FROM medicines WHERE deleted = 0")
     fun observeActive(): Flow<List<Medicine>>
 
+    @Query("SELECT * FROM medicines")
+    fun observeAll(): Flow<List<Medicine>>
+
     @Query("SELECT * FROM medicines WHERE id = :id")
     suspend fun find(id: String): Medicine?
 

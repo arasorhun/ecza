@@ -1,9 +1,25 @@
 package com.eczadolabi.ui
 
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 
-/** "AA/YYYY" biçimini çözer; geçersizse null. */
-fun parseExpiry(text: String): YearMonth? {
-    val match = Regex("""(0?[1-9]|1[0-2])\s?[/.\-]\s?(20\d\d)""").matchEntire(text.trim()) ?: return null
-    return YearMonth.of(match.groupValues[2].toInt(), match.groupValues[1].toInt())
+/** "AA/YYYY" -> ay; biçim tutmuyorsa null. */
+fun parseExpiry(value: String): YearMonth? {
+    val m = Regex("""^(\d{2})/(\d{4})$""").find(value) ?: return null
+    val (month, year) = m.destructured
+    return month.toInt().takeIf { it in 1..12 }?.let { YearMonth.of(year.toInt(), it) }
+}
+
+enum class ExpiryState { NONE, OK, SOON, PAST }
+
+/** İlaç, kutudaki ayın son gününe kadar geçerlidir. 30 gün ve altı "yaklaşan". */
+fun expiryState(value: String, today: LocalDate): ExpiryState {
+    val month = parseExpiry(value) ?: return ExpiryState.NONE
+    val days = ChronoUnit.DAYS.between(today, month.atEndOfMonth())
+    return when {
+        days < 0 -> ExpiryState.PAST
+        days <= 30 -> ExpiryState.SOON
+        else -> ExpiryState.OK
+    }
 }

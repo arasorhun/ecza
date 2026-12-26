@@ -1,18 +1,14 @@
 package com.eczadolabi.ui
 
-import android.app.Activity
 import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothManager
 import android.content.Intent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import com.eczadolabi.data.Profile
-import android.Manifest
+import com.eczadolabi.sync.nearbyPermissions
 import android.graphics.Bitmap
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,20 +31,6 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 
-private fun nearbyPermissions(): Array<String> = when {
-    Build.VERSION.SDK_INT >= 33 -> arrayOf(
-        Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT,
-        Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.NEARBY_WIFI_DEVICES,
-    )
-    Build.VERSION.SDK_INT >= 31 -> arrayOf(
-        Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT,
-        Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.ACCESS_FINE_LOCATION,
-        Manifest.permission.ACCESS_COARSE_LOCATION,
-    )
-    Build.VERSION.SDK_INT >= 29 -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-    else -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)
-}
-
 @Composable
 fun FamilyScreen(me: Profile, vm: PairingViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -64,10 +46,7 @@ fun FamilyScreen(me: Profile, vm: PairingViewModel, onBack: () -> Unit) {
         }
         Text(me.cabinetName, style = MaterialTheme.typography.headlineSmall)
         Text("${me.name} · ${if (me.admin) "yönetici" else "üye"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            "Katılan kişi dolaptaki ilaçları alır. Sonradan yapılan değişiklikler henüz kendiliğinden aktarılmaz.",
-            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        SyncCard(me, vm)
         PairScreen(state, vm, canInvite = true)
     }
 }
@@ -96,11 +75,42 @@ fun JoinScreen(me: Profile, vm: PairingViewModel) {
 }
 
 @Composable
+private fun SyncCard(me: Profile, vm: PairingViewModel) {
+    val sync by vm.sync.collectAsStateWithLifecycle()
+    // Önce izin, sonra Bluetooth'u açma isteği (izinsiz istek Android 12+ sürümünde çöker).
+    val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        vm.refreshRadios()
+    }
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.all { it }) enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+    }
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Eşitleme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (me.key.isEmpty()) Text(
+                if (me.admin) "Eşitlemeyi başlatmak için aile üyesini bir kez daha ekleyin."
+                else "Eşitlemeyi başlatmak için “QR ile aileye katıl” ile bir kez daha katılın. İlaçlarınız silinmez.",
+                color = MaterialTheme.colorScheme.error,
+            )
+            Text("Wi-Fi: " + if (sync.wifi) "açık" else "ağ yok")
+            Text("Bluetooth: " + if (sync.bluetooth) "açık" else "kullanılmıyor")
+            Text(syncText(sync), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "İki telefonda da uygulama açıkken kendiliğinden eşitlenir.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (!sync.bluetooth) TextButton({ permissions.launch(nearbyPermissions()) }) { Text("Bluetooth ile de eşitle") }
+        }
+    }
+}
+
+@Composable
 private fun PairScreen(state: PairState, vm: PairingViewModel, canInvite: Boolean) {
-    val context = LocalContext.current
-    var bluetoothOff by rememberSaveable { mutableStateOf(false) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
-    var denied by rememberSaveable { mutableStateOf(false) }
 
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let(vm::join)
@@ -116,38 +126,23 @@ private fun PairScreen(state: PairState, vm: PairingViewModel, canInvite: Boolea
         }
         pending = null
     }
+    // Bluetooth isteğe bağlı: reddedilirse Wi-Fi ile devam edilir.
     val enableBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        bluetoothOff = it.resultCode != Activity.RESULT_OK
-        if (!bluetoothOff) proceed()
+        proceed()
     }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        denied = grants.values.any { !it }
-        if (!denied) {
-            val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-            when {
-                adapter == null -> bluetoothOff = true
-                adapter.isEnabled -> { bluetoothOff = false; proceed() }
-                else -> enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
-            }
-        }
+        if (grants.values.all { it }) enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        else proceed()
     }
     fun start(action: String) {
         pending = action
-        permissions.launch(nearbyPermissions())
+        if (vm.bluetoothReady()) proceed() else permissions.launch(nearbyPermissions())
     }
 
     when (state) {
         PairState.Idle -> {
             if (canInvite) BigButton("Aile üyesi ekle") { start("host") }
             BigButton("QR ile aileye katıl") { start("join") }
-            if (bluetoothOff) Text(
-                "Eşleştirme için Bluetooth açık olmalı.",
-                color = MaterialTheme.colorScheme.error,
-            )
-            if (denied) Text(
-                "Yakındaki cihaz izinleri verilmedi. Telefon ayarlarından uygulama izinlerini açın.",
-                color = MaterialTheme.colorScheme.error,
-            )
         }
         is PairState.ShowingQr -> {
             Text("Diğer telefonda “QR ile aileye katıl”a basıp bu kodu okutun.", textAlign = TextAlign.Center)
@@ -155,24 +150,16 @@ private fun PairScreen(state: PairState, vm: PairingViewModel, canInvite: Boolea
             Image(bitmap.asImageBitmap(), "Davet QR kodu", Modifier.fillMaxWidth().aspectRatio(1f))
             Text("Kalan süre: ${state.secondsLeft} sn")
         }
-        PairState.Searching -> Busy("Diğer telefon aranıyor…")
-        is PairState.Confirm -> {
-            Text("${state.peer} ile eşleşilsin mi?", style = MaterialTheme.typography.titleLarge)
-            Text("İki telefonda da aynı sayı görünmeli:")
-            Text(state.digits, style = MaterialTheme.typography.displayMedium)
-            if (state.accepted) Busy("Diğer telefonun onayı bekleniyor…")
-            else BigButton("Onayla") { vm.accept() }
-        }
-        PairState.Transferring -> Busy("Dolap aktarılıyor…")
-        is PairState.Sent -> Text("${state.peer} aileye katıldı. ${state.count} ilaç gönderildi.")
-        is PairState.Received -> Text("${state.from} adlı kişinin dolabına katıldınız. Dolapta ${state.count} ilaç var.")
+        PairState.Connecting -> Busy("Diğer telefona bağlanılıyor…")
+        is PairState.Added -> Text("${state.peer} aileye katıldı (${state.via}).")
+        is PairState.Joined -> Text("${state.from} adlı kişinin dolabına katıldınız (${state.via}).")
         is PairState.Failed -> Text(state.message, color = MaterialTheme.colorScheme.error)
     }
 
     if (state != PairState.Idle) {
-        val done = state is PairState.Sent || state is PairState.Received || state is PairState.Failed
+        val done = state is PairState.Added || state is PairState.Joined || state is PairState.Failed
         OutlinedButton(onClick = vm::cancel, Modifier.fillMaxWidth().height(56.dp)) {
-            Text(if (done) "Ana ekrana dön" else "İptal")
+            Text(if (done) "Tamam" else "İptal")
         }
     }
 }

@@ -32,3 +32,13 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 4. Kaydedilen ilacın yanında kutu resmi görünüyor.
 5. Kamera izni reddedilince elle ekleme çalışıyor.
 6. Beş farklı kutu deneyip yanlış okunan adları not edin.
+
+## Eşitleme testleri (0.5)
+İki telefona da 0.5 kurulur, 0.4'ten kalan aile bir kez yeniden bağlanır (yönetici "Aile üyesi ekle", üye "QR ile aileye katıl"). Uygulama iki telefonda açık olmalı.
+1. Aynı Wi-Fi, Bluetooth kapalı: katılma çalışıyor.
+2. Wi-Fi kapalı, Bluetooth açık: katılma çalışıyor.
+3. Her iki telefonda birer ilaç ekle: en geç yarım dakikada ikisinde de görünüyor (1 ve 2 için ayrı ayrı).
+4. Bir telefonda düzenle, diğerinde sil: ikisine de yansıyor.
+5. Bir telefonda uygulama kapalıyken ekle, sonra aç: eksik kayıt geliyor.
+6. Kutu resmi diğer telefonda görünüyor.
+7. "Kutuyu kamerayla okut" 0.5'te de çalışıyor.

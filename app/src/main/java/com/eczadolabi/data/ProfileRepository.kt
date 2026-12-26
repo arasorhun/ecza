@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.eczadolabi.sync.Crypto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
@@ -11,9 +12,13 @@ import java.util.UUID
 private val Context.dataStore by preferencesDataStore("profile")
 
 /** Yalnızca bu cihazda tutulan profil. */
-data class Profile(val name: String, val deviceId: String, val cabinetId: String, val cabinetName: String, val admin: Boolean)
+data class Profile(val name: String, val deviceId: String, val cabinetId: String, val cabinetName: String, val admin: Boolean,
+    /** Ailenin gizli anahtarı; eşitleme bununla şifrelenir. Boşsa henüz eşitlenemez. */
+    val key: String = "",
+)
 
 class ProfileRepository(private val context: Context) {
+    private val familyKey = stringPreferencesKey("family_key")
     private val nameKey = stringPreferencesKey("name")
     private val idKey = stringPreferencesKey("device_id")
     private val cabinetIdKey = stringPreferencesKey("cabinet_id")
@@ -25,7 +30,7 @@ class ProfileRepository(private val context: Context) {
         val name = p[nameKey]
         val id = p[idKey]
         if (name != null && id != null) {
-            Profile(name, id, p[cabinetIdKey] ?: "", p[cabinetNameKey] ?: "Ecza Dolabım", p[roleKey] != "member")
+            Profile(name, id, p[cabinetIdKey] ?: "", p[cabinetNameKey] ?: "Ecza Dolabım", p[roleKey] != "member", p[familyKey] ?: "")
         } else null
     }
 
@@ -48,14 +53,23 @@ class ProfileRepository(private val context: Context) {
             p[cabinetNameKey] = cabinetName.trim().take(40).ifEmpty { "Ecza Dolabım" }
             p[cabinetIdKey] = UUID.randomUUID().toString()
             p[roleKey] = "admin"
+            p[familyKey] = Crypto.newKey()
         }
     }
 
-    suspend fun joinCabinet(id: String, cabinetName: String) {
+    /** 0.4'ten güncellenen yöneticide anahtar yoktur; ilk davette üretilir. */
+    suspend fun ensureKey(): String {
+        var result = ""
+        context.dataStore.edit { p -> result = p[familyKey] ?: Crypto.newKey().also { p[familyKey] = it } }
+        return result
+    }
+
+    suspend fun joinCabinet(id: String, cabinetName: String, key: String) {
         context.dataStore.edit { p ->
             p[cabinetIdKey] = id
             p[cabinetNameKey] = cabinetName.take(40)
             p[roleKey] = "member"
+            p[familyKey] = key
         }
     }
 }

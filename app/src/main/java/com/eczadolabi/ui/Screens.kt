@@ -3,6 +3,10 @@ package com.eczadolabi.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -20,6 +24,7 @@ import com.eczadolabi.scan.ScanScreen
 
 private const val HOME = "home"
 private const val FAMILY = "family"
+private const val LIST = "list"
 private const val NEW = "new"
 private const val EDIT = "edit:"
 private const val SCAN = "scan"
@@ -31,6 +36,8 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     val medicines by cabinet.medicines.collectAsStateWithLifecycle()
     var route by rememberSaveable { mutableStateOf(HOME) }
     var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
+    val sync by pairing.sync.collectAsStateWithLifecycle()
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.safeDrawingPadding()) {
@@ -42,7 +49,18 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                     onJoin = { pairing.createProfile(it) },
                 )
                 me.cabinetId.isEmpty() -> JoinScreen(me, pairing)
-                route == FAMILY -> FamilyScreen(me, pairing) { pairing.cancel(); route = HOME }
+                route == FAMILY -> Tabs(route, { pairing.cancel(); route = it }) {
+                    FamilyScreen(me, pairing) { pairing.cancel(); route = HOME }
+                }
+                route == LIST -> Tabs(route, { route = it }) {
+                    BackHandler { route = HOME }
+                    MedicineList(
+                        medicines, query, filter,
+                        onQuery = { query = it },
+                        onFilter = { filter = it },
+                        onOpen = { route = EDIT + it },
+                    )
+                }
                 route == SCAN || route.startsWith(SCAN_FOR) -> {
                     val target = if (route == SCAN) NEW else EDIT + route.removePrefix(SCAN_FOR)
                     BackHandler { route = if (route == SCAN) HOME else target }
@@ -82,12 +100,36 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         route = HOME
                     }
                 }
-                else -> Home(
-                    me, medicines, query,
-                    onQuery = { query = it },
-                    onAdd = { cabinet.clearScan(); route = SCAN },
-                    onOpen = { route = EDIT + it },
-                    onFamily = { pairing.cancel(); route = FAMILY },
+                else -> Tabs(HOME, { route = it }) {
+                    Home(
+                        me, medicines, sync,
+                        onAdd = { cabinet.clearScan(); route = SCAN },
+                        onOpen = { route = EDIT + it },
+                        onList = { filter = it; query = ""; route = LIST },
+                        onFamily = { pairing.cancel(); route = FAMILY },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Alt gezinme çubuğu: yalnız çalışan bölümler. */
+@Composable
+private fun Tabs(route: String, onSelect: (String) -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) { content() }
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets(0)) {
+            listOf(
+                Triple(HOME, "Ana Sayfa", Icons.Filled.Home),
+                Triple(LIST, "İlaçlar", Icons.AutoMirrored.Filled.List),
+                Triple(FAMILY, "Aile", Icons.Filled.Person),
+            ).forEach { (target, label, icon) ->
+                NavigationBarItem(
+                    selected = route == target,
+                    onClick = { if (route != target) onSelect(target) },
+                    icon = { Icon(icon, null) },
+                    label = { Text(label) },
                 )
             }
         }

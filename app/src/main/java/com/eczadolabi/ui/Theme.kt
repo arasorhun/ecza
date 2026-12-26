@@ -7,28 +7,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+val Blue = Color(0xFF1E4E9C)
+val OffWhite = Color(0xFFF7F4EC)
+
 private val Light = lightColorScheme(
-    primary = Color(0xFF1B6E53), onPrimary = Color.White,
-    primaryContainer = Color(0xFFD5EDE1), onPrimaryContainer = Color(0xFF0B3527),
-    secondaryContainer = Color(0xFFD5EDE1), onSecondaryContainer = Color(0xFF0B3527),
-    background = Color(0xFFF7F5F0), onBackground = Color(0xFF1C211E),
-    surface = Color(0xFFF7F5F0), onSurface = Color(0xFF1C211E),
-    onSurfaceVariant = Color(0xFF5F6863),
+    primary = Blue, onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCE6F7), onPrimaryContainer = Color(0xFF0C2A5B),
+    secondaryContainer = Color(0xFFDCE6F7), onSecondaryContainer = Color(0xFF0C2A5B),
+    background = OffWhite, onBackground = Color(0xFF17202E),
+    surface = OffWhite, onSurface = Color(0xFF17202E),
+    onSurfaceVariant = Color(0xFF5B6576),
     surfaceContainer = Color.White, surfaceContainerHigh = Color.White,
     surfaceContainerHighest = Color.White,
-    outline = Color(0xFFB9C1BC), outlineVariant = Color(0xFFE3E1DA),
+    outline = Color(0xFFB7BFCC), outlineVariant = Color(0xFFE4E0D5),
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF7FD3B0), onPrimary = Color(0xFF00382A),
-    primaryContainer = Color(0xFF17503D), onPrimaryContainer = Color(0xFFD5EDE1),
-    secondaryContainer = Color(0xFF17503D), onSecondaryContainer = Color(0xFFD5EDE1),
-    background = Color(0xFF101412), onBackground = Color(0xFFE6E9E6),
-    surface = Color(0xFF101412), onSurface = Color(0xFFE6E9E6),
-    onSurfaceVariant = Color(0xFFA9B4AE),
-    surfaceContainer = Color(0xFF1A201D), surfaceContainerHigh = Color(0xFF1A201D),
-    surfaceContainerHighest = Color(0xFF232A26),
-    outline = Color(0xFF4A554F), outlineVariant = Color(0xFF2A322E),
+    primary = Color(0xFFA9C4FF), onPrimary = Color(0xFF062B63),
+    primaryContainer = Color(0xFF22437D), onPrimaryContainer = Color(0xFFDCE6F7),
+    secondaryContainer = Color(0xFF22437D), onSecondaryContainer = Color(0xFFDCE6F7),
+    background = Color(0xFF0E1420), onBackground = Color(0xFFE6E9F0),
+    surface = Color(0xFF0E1420), onSurface = Color(0xFFE6E9F0),
+    onSurfaceVariant = Color(0xFFA7B1C2),
+    surfaceContainer = Color(0xFF192131), surfaceContainerHigh = Color(0xFF192131),
+    surfaceContainerHighest = Color(0xFF222C40),
+    outline = Color(0xFF4A5468), outlineVariant = Color(0xFF2A3346),
 )
 
 @Composable
