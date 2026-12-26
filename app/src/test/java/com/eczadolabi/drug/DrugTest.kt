@@ -61,3 +61,21 @@ class DrugTest {
         assertFalse(UpdateRules.acceptable(100, 23000))
     }
 }
+
+class SimilarDrugTest {
+    private fun drug(name: String) = Drug(name, name, "", "", "")
+    private val db = DrugDb(
+        listOf("PAROL 500 MG TABLET", "PARAFON TABLET", "ARVELES 25 MG FİLM TABLET", "AUGMENTIN BID 1000 MG FİLM TABLET", "AUGMENTIN BID 625 MG TABLET")
+            .map(::drug)
+    )
+
+    @Test fun markaTutmali() {
+        assertEquals("PAROL 500 MG TABLET", db.similar("PAROL").single().name)
+        assertEquals("ARVELES 25 MG FİLM TABLET", db.similar("ARVELE5").single().name)
+        assertTrue(db.similar("Sanofi").isEmpty())
+        assertTrue(db.similar("").isEmpty())
+    }
+
+    @Test fun dozTutanOnce() =
+        assertEquals("AUGMENTIN BID 625 MG TABLET", db.similar("Augmentin BID", "625 mg").first().name)
+}

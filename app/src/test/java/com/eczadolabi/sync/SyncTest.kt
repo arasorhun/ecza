@@ -5,24 +5,33 @@ import org.junit.Test
 import java.io.IOException
 import kotlin.concurrent.thread
 
-private class Memory(val items: MutableMap<String, SyncRecord> = HashMap(), val files: MutableMap<String, ByteArray> = HashMap()) : SyncStore {
+private class Memory(
+    val items: MutableMap<String, SyncRecord> = HashMap(),
+    val files: MutableMap<String, ByteArray> = HashMap(),
+    val boxes: MutableMap<String, BoxRecord> = HashMap(),
+) : SyncStore {
     fun put(id: String, name: String, version: Int = 1, at: Long = 1, by: String = "a", deleted: Boolean = false, photo: String = "") {
-        items[id] = SyncRecord(id, name, "", "", "", "", "", 1, at, by, version, deleted, photo, "")
+        items[id] = SyncRecord(id, name, "", "", "", "", "", 1, at, by, version, deleted, photo)
     }
 
-    @Synchronized override fun stamps() = items.values.map { it.stamp }
+    fun box(id: String, medicine: String, expiry: String, version: Int = 1, deleted: Boolean = false) {
+        boxes[id] = BoxRecord(id, medicine, expiry, "869", "s", 1, 1, "a", version, deleted)
+    }
+
+    @Synchronized override fun stamps() = items.values.map { it.stamp } + boxes.values.map { it.stamp }
     @Synchronized override fun photos() = files.keys.toSet()
-    @Synchronized override fun records(ids: List<String>, withImage: (String) -> Boolean) = ids.map { id ->
-        val r = items.getValue(id)
-        r.copy(image = files[r.photo]?.takeIf { withImage(r.photo) })
-    }
+    @Synchronized override fun records(ids: List<String>, withImage: (String) -> Boolean) = Records(
+        ids.mapNotNull { items[it] }.map { r -> r.copy(image = files[r.photo]?.takeIf { withImage(r.photo) }) },
+        ids.mapNotNull { boxes[it] },
+    )
 
-    @Synchronized override fun apply(records: List<SyncRecord>) {
-        for (r in records) {
+    @Synchronized override fun apply(records: Records) {
+        for (r in records.medicines) {
             if (!r.stamp.isNewerThan(items[r.id]?.stamp)) continue
             r.image?.let { files[r.photo] = it }
             items[r.id] = r.copy(image = null)
         }
+        for (b in records.boxes) if (b.stamp.isNewerThan(boxes[b.id]?.stamp)) boxes[b.id] = b
     }
 }
 
@@ -109,5 +118,36 @@ class SyncTest {
         val data = beacon.encode()
         assertEquals(beacon, Beacon.decode(data, data.size))
         assertNull(Beacon.decode("x".toByteArray(), 1))
+    }
+
+    @Test fun kutularIkiYonluEslesir() {
+        val a = Memory().apply { put("1", "Parol"); box("k1", "1", "06/2027"); box("k2", "1", "01/2028", version = 2, deleted = true) }
+        val b = Memory().apply { put("1", "Parol"); box("k2", "1", "01/2028"); box("k3", "1", "") }
+        run(a, b)
+        assertEquals(setOf("k1", "k2", "k3"), a.boxes.keys)
+        assertEquals(a.boxes, b.boxes)
+        assertTrue(b.boxes.getValue("k2").deleted)
+        assertEquals(digest(a.stamps()), digest(b.stamps()))
+    }
+
+    @Test fun yedekGeriYuklenir() {
+        val a = Memory().apply { put("1", "Parol", photo = "p.jpg"); files["p.jpg"] = byteArrayOf(1, 2, 3); box("k1", "1", "06/2027") }
+        val data = SyncSession.backup(a)
+        val b = Memory()
+        b.apply(SyncSession.readBackup(data))
+        assertEquals(a.items, b.items)
+        assertEquals(a.boxes, b.boxes)
+        assertArrayEquals(byteArrayOf(1, 2, 3), b.files["p.jpg"])
+    }
+
+    @Test fun bozukYedekReddedilir() {
+        val data = SyncSession.backup(Memory().apply { put("1", "Parol") })
+        for (bad in listOf("merhaba".toByteArray(), ByteArray(0), data.copyOf(data.size - 3), ByteArray(64) { -1 })) {
+            try {
+                SyncSession.readBackup(bad)
+                fail()
+            } catch (e: IOException) {
+            }
+        }
     }
 }

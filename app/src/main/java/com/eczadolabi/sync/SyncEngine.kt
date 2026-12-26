@@ -114,8 +114,14 @@ class SyncEngine private constructor(private val context: Context) {
             }
         }
         scope.launch {
-            AppDatabase.get(context).medicines().observeAll().collect { list ->
-                digest = digest(list.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) })
+            val database = AppDatabase.get(context)
+            combine(database.medicines().observeAll(), database.boxes().observeAll()) { medicines, boxes ->
+                digest(
+                    medicines.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) } +
+                        boxes.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) }
+                )
+            }.collect {
+                digest = it
                 announce()
             }
         }

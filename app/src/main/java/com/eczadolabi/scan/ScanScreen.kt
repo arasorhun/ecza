@@ -6,8 +6,17 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.util.Size
+import android.view.MotionEvent
+import androidx.camera.core.FocusMeteringAction
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -46,7 +55,12 @@ import java.util.concurrent.Executors
 
 /** Canlı kamera: kullanıcı kutuyu tutar, uygulama okur ve en net kareyi saklar. */
 @Composable
-fun ScanScreen(lookup: (String) -> Drug?, onDone: (ScanInfo, Bitmap?) -> Unit, onManual: () -> Unit) {
+fun ScanScreen(
+    lookup: (String) -> Drug?,
+    similar: (String, String) -> List<Drug>,
+    onDone: (ScanInfo, Bitmap?) -> Unit,
+    onManual: () -> Unit,
+) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var granted by remember {
@@ -60,10 +74,12 @@ fun ScanScreen(lookup: (String) -> Drug?, onDone: (ScanInfo, Bitmap?) -> Unit, o
     var chosen by remember { mutableStateOf<String?>(null) }
     var code by remember { mutableStateOf<BoxCode?>(null) }
     var drug by remember { mutableStateOf<Drug?>(null) }
+    // Barkod okunamayınca addan bulunanlardan kullanıcının seçtiği.
+    var picked by remember { mutableStateOf<Drug?>(null) }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Kutuyu kameraya tutun", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("Önce karekodu, sonra ilaç adının yazdığı yüzü gösterin.")
+        Text("Önce karekodu, sonra adın yazdığı yüzü gösterin. Karekod küçükse 2x'e basıp kutuyu biraz uzaktan tutun; netlemek için görüntüye dokunun.")
         Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
             if (granted) {
                 Camera(context, owner, onCode = { found ->
@@ -79,7 +95,7 @@ fun ScanScreen(lookup: (String) -> Drug?, onDone: (ScanInfo, Bitmap?) -> Unit, o
             }
         }
         // Barkod listede bulunduysa bilgiler listeden gelir; kamera okuması yalnız eksikleri doldurur.
-        val known = drug
+        val known = drug ?: picked
         val shown = info.copy(
             name = known?.shortName ?: chosen ?: info.name,
             strength = known?.let { BoxText.strength(listOf(it.name)).ifEmpty { info.strength } } ?: info.strength,
@@ -87,6 +103,8 @@ fun ScanScreen(lookup: (String) -> Drug?, onDone: (ScanInfo, Bitmap?) -> Unit, o
             ingredient = known?.realIngredient?.ifEmpty { null } ?: info.ingredient,
             manufacturer = known?.company.orEmpty(),
             expiry = code?.expiry?.ifEmpty { null } ?: info.expiry,
+            barcode = code?.barcode.orEmpty(),
+            serial = code?.serial.orEmpty(),
         )
         val name = shown.name
         Card(Modifier.fillMaxWidth()) {
@@ -100,7 +118,7 @@ fun ScanScreen(lookup: (String) -> Drug?, onDone: (ScanInfo, Bitmap?) -> Unit, o
                     val details = listOf(shown.strength, shown.form).filter { it.isNotEmpty() }.joinToString(" · ")
                     if (details.isNotEmpty()) Text(details)
                     if (shown.ingredient.isNotEmpty()) Text("Etken madde: ${shown.ingredient}")
-                    if (known != null) Text("✓ TİTCK listesinde bulundu", color = MaterialTheme.colorScheme.primary)
+                    if (drug != null) Text("✓ TİTCK listesinde bulundu", color = MaterialTheme.colorScheme.primary)
                     else if (code != null) Text("Barkod listede yok; adı yazıdan okunuyor.")
                     Text(
                         if (shown.expiry.isEmpty()) "Son kullanma için karekodu ya da tarihli yüzü gösterin"
@@ -110,16 +128,31 @@ fun ScanScreen(lookup: (String) -> Drug?, onDone: (ScanInfo, Bitmap?) -> Unit, o
                 }
             }
         }
-        if (known == null && info.alternatives.isNotEmpty()) Text("Ad yanlışsa doğrusuna dokunun:")
-        if (known == null && info.alternatives.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (listOf(info.name) + info.alternatives).forEach { option ->
-                SuggestionChip(onClick = { chosen = option }, label = { Text(option) })
+        // Etiket barkodu kapattıysa: okunan ada benzeyenler listeden sunulur.
+        val listed = remember(known, info.name, info.strength) {
+            if (known == null) similar(info.name, info.strength) else emptyList()
+        }
+        if (known == null && (listed.isNotEmpty() || info.alternatives.isNotEmpty())) Column(
+            Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+        ) {
+            if (listed.isNotEmpty()) Text("Bunlardan hangisi?")
+            listed.forEach { option ->
+                SuggestionChip(onClick = { picked = option }, label = { Text(option.shortName, maxLines = 2) })
+            }
+            if (info.alternatives.isNotEmpty()) {
+                Text("Okunan ad yanlışsa doğrusuna dokunun:")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf(info.name) + info.alternatives).forEach { option ->
+                        SuggestionChip(onClick = { chosen = option }, label = { Text(option) })
+                    }
+                }
             }
         }
+        if (picked != null && drug == null) TextButton({ picked = null }) { Text("Listeden seçimi geri al") }
         Button(
             onClick = { onDone(shown, picture) },
             modifier = Modifier.fillMaxWidth().height(60.dp),
-            enabled = name.isNotEmpty(),
+            enabled = name.isNotEmpty() || shown.expiry.isNotEmpty(),
         ) { Text(if (info.stable || known != null) "Tamam, devam et" else "Devam et", style = MaterialTheme.typography.titleMedium) }
         TextButton(onManual, Modifier.fillMaxWidth()) { Text("Kamerasız, elle yaz") }
     }
@@ -138,6 +171,8 @@ private fun Camera(
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
+    var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
+    var zoom by remember { mutableStateOf(1f) }
     val report by rememberUpdatedState(onRead)
     val reportCode by rememberUpdatedState(onCode)
 
@@ -161,7 +196,7 @@ private fun Camera(
                 provider = cameras
                 val resolution = ResolutionSelector.Builder()
                     .setResolutionStrategy(
-                        ResolutionStrategy(Size(1600, 1200), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                        ResolutionStrategy(Size(1920, 1440), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
                     ).build()
                 val preview = Preview.Builder().setResolutionSelector(resolution).build()
                 preview.setSurfaceProvider(previewView.surfaceProvider)
@@ -199,7 +234,16 @@ private fun Camera(
                         }
                 }
                 cameras.unbindAll()
-                cameras.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                val bound = cameras.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                camera = bound
+                previewView.setOnTouchListener { view, event ->
+                    if (event.action == MotionEvent.ACTION_UP) {
+                        val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
+                        bound.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                        view.performClick()
+                    }
+                    true
+                }
             }
         }, main)
 
@@ -211,7 +255,20 @@ private fun Camera(
             worker.shutdown()
         }
     }
-    AndroidView({ previewView }, Modifier.fillMaxSize())
+    Box(Modifier.fillMaxSize()) {
+        AndroidView({ previewView }, Modifier.fillMaxSize())
+        Row(Modifier.align(Alignment.BottomCenter).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(1f, 2f, 3f).forEach { level ->
+                FilledTonalButton(
+                    onClick = {
+                        val max = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+                        camera?.cameraControl?.setZoomRatio(level.coerceAtMost(max))
+                        zoom = level
+                    },
+                ) { Text(if (zoom == level) "● ${level.toInt()}x" else "${level.toInt()}x") }
+            }
+        }
+    }
 }
 
 private fun upright(proxy: ImageProxy): Bitmap {
@@ -257,17 +314,23 @@ private class FrameReader {
         return BoxText.sharpness(gray, sw, sh)
     }
 
-    /** Yazıların çevresini (kutunun yüzünü) kare olarak keser. */
+    /** Yalnız yazılı alanı keser (kenardan tutan parmaklar dışarıda kalsın), beyaz kareye ortalar. */
     private fun thumbnail(frame: Bitmap, lines: List<TextLine>): Bitmap {
         val left = lines.minOf { it.left }
         val right = lines.maxOf { it.right }
         val top = lines.minOf { it.top }
         val bottom = lines.maxOf { it.bottom }
-        val side = (maxOf(right - left, bottom - top) * 1.2f).toInt()
-            .coerceIn(1, minOf(frame.width, frame.height))
-        val x = ((left + right - side) / 2).coerceIn(0, frame.width - side)
-        val y = ((top + bottom - side) / 2).coerceIn(0, frame.height - side)
-        val crop = Bitmap.createBitmap(frame, x, y, side, side)
-        return Bitmap.createScaledBitmap(crop, 400, 400, true)
+        val margin = (maxOf(right - left, bottom - top) * 0.04f).toInt()
+        val x = (left - margin).coerceIn(0, frame.width - 1)
+        val y = (top - margin).coerceIn(0, frame.height - 1)
+        val w = (right + margin).coerceAtMost(frame.width) - x
+        val h = (bottom + margin).coerceAtMost(frame.height) - y
+        val scale = 400f / maxOf(w, h, 1)
+        val square = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(square)
+        canvas.drawColor(Color.WHITE)
+        val target = RectF((400 - w * scale) / 2, (400 - h * scale) / 2, (400 + w * scale) / 2, (400 + h * scale) / 2)
+        canvas.drawBitmap(frame, Rect(x, y, x + w.coerceAtLeast(1), y + h.coerceAtLeast(1)), target, Paint(Paint.FILTER_BITMAP_FLAG))
+        return square
     }
 }

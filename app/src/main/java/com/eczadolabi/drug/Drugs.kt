@@ -41,6 +41,50 @@ class DrugDb(val drugs: List<Drug>) {
             .toList()
     }
 
+    /**
+     * Kutu yazısından okunan ada benzeyen ürünler (barkod etiketle kapalıysa ya da eski kayıtta).
+     * Markanın ilk sözcüğü tutmalı; uzun adlarda tek harf hatası kabul edilir.
+     */
+    fun similar(name: String, strength: String = "", limit: Int = 4): List<Drug> {
+        val words = words(name).filter { w -> w.length >= 4 && w.any(Char::isLetter) }
+        if (words.isEmpty()) return emptyList()
+        val wanted = words(strength).joinToString("")
+        val all = words(name).filter { it.length >= 2 }
+        return folded.asSequence()
+            .mapNotNull { (full, drug) ->
+                val brand = full.substringBefore(' ').trim(',', '.', '-', '®')
+                val match = words.maxOf { w ->
+                    when {
+                        w == brand -> 100
+                        w.length >= 5 && brand.length >= 5 && oneEditApart(w, brand) -> 60
+                        else -> 0
+                    }
+                }
+                if (match == 0) return@mapNotNull null
+                val extra = all.count { it != brand && it in full } * 10
+                val dose = if (wanted.isNotEmpty() && wanted in full.replace(" ", "")) 25 else 0
+                drug to match + extra + dose
+            }
+            .sortedWith(compareByDescending<Pair<Drug, Int>> { it.second }.thenBy { it.first.shortName.length })
+            .map { it.first }
+            .distinctBy { it.shortName }
+            .take(limit)
+            .toList()
+    }
+
+    private fun words(text: String) = TurkishSearch.fold(text).split(' ', '/', '-').filter { it.isNotBlank() }
+
+    private fun oneEditApart(a: String, b: String): Boolean {
+        if (kotlin.math.abs(a.length - b.length) > 1) return false
+        var i = 0
+        while (i < a.length && i < b.length && a[i] == b[i]) i++
+        return when {
+            a.length == b.length -> a.drop(i + 1) == b.drop(i + 1)
+            a.length > b.length -> a.drop(i + 1) == b.drop(i)
+            else -> a.drop(i) == b.drop(i + 1)
+        }
+    }
+
     fun write(out: OutputStream) {
         GZIPOutputStream(out).bufferedWriter().use { w ->
             drugs.forEach { w.appendLine(listOf(it.barcode, it.name, it.ingredient, it.atc, it.company).joinToString("\t")) }

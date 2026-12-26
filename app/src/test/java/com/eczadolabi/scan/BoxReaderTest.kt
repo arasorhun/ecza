@@ -53,3 +53,29 @@ class BoxReaderTest {
         assertEquals(0f, BoxText.sharpness(IntArray(100) { 128 }, 10, 10), 0f)
     }
 }
+
+class BoxReaderDateTest {
+    private fun frame(vararg texts: String) = texts.map { TextLine(it, 100, 200, 500, 260, 0f, 0.9f) }
+
+    @Test fun tarihSatiriIlacAdiOlmaz() {
+        listOf("SKT: 06/28", "S.K.T 06.2028", "EXP 06-2028", "LOT A1234", "Parti No: 55", "ÜRT 2021", "06/28").forEach {
+            assertNull(it, BoxText.nameIn(it))
+        }
+        assertEquals("ARVELES", BoxText.nameIn("ARVELES"))
+        assertEquals("LOTEMAX", BoxText.nameIn("LOTEMAX"))
+    }
+
+    @Test fun sonradanGorulenEskiTarihIleriTarihiEzmez() {
+        val s = ScanSession()
+        repeat(2) { s.add(frame("06/2028"), 960, 1280) { 500f } }
+        repeat(3) { s.add(frame("06/2021"), 960, 1280) { 500f } }
+        assertEquals("06/2028", s.info().expiry)
+    }
+
+    @Test fun tekKarelikYanlisOkumaElenir() {
+        val s = ScanSession()
+        s.add(frame("06/2038"), 960, 1280) { 500f }
+        repeat(3) { s.add(frame("06/2028"), 960, 1280) { 500f } }
+        assertEquals("06/2028", s.info().expiry)
+    }
+}

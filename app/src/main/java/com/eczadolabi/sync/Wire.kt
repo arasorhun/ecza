@@ -96,7 +96,7 @@ class SecureChannel private constructor(
         /** Nearby'nin paket sınırının (32 KB) altında. */
         private const val CHUNK = 24_000
         private const val LIMIT = 64 * 1024 * 1024
-        private val MAGIC = "ECZ2".toByteArray()
+        private val MAGIC = "ECZ3".toByteArray()
         const val MODE_SYNC: Byte = 1
         const val MODE_JOIN: Byte = 2
 

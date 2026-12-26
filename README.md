@@ -1,4 +1,4 @@
-# Ecza Dolabım 0.3
+# Ecza Dolabım 0.7
 
 Aile dolabı oluşturma, ilaç ekleme/listeleme/düzenleme/silme, arama, canlı kamerayla kutu okuma ve eşleştirme denemesi.
 Android 8.0+ ve Google Play Hizmetleri gerekir. Eşleştirme için Bluetooth açık olmalı.

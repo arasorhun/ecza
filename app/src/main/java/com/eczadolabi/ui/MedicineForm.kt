@@ -18,45 +18,118 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.text.input.KeyboardType
-import com.eczadolabi.scan.ScanInfo
-import com.eczadolabi.scan.BoxText
-import com.eczadolabi.drug.DrugRepository
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.eczadolabi.data.BoxDraft
+import com.eczadolabi.data.Item
 import com.eczadolabi.data.MedicineDraft
-import com.eczadolabi.data.db.Medicine
+import com.eczadolabi.data.ScanMerge
+import com.eczadolabi.data.answer
+import com.eczadolabi.data.mergeScan
+import com.eczadolabi.drug.Drug
+import com.eczadolabi.drug.DrugRepository
+import com.eczadolabi.scan.BoxText
+import com.eczadolabi.scan.ScanInfo
 
 private val FORMS = listOf("Tablet", "Kapsül", "Şurup", "Damla", "Krem", "Sprey", "Diğer")
 
 @Composable
 fun MedicineForm(
-    existing: Medicine?,
+    existing: Item?,
+    all: List<Item>,
     scan: ScanInfo?,
     picture: Bitmap?,
+    onScanUsed: () -> Unit,
     onScan: () -> Unit,
     onBack: () -> Unit,
     onDelete: (() -> Unit)?,
-    onSave: (MedicineDraft) -> Unit,
+    onAddTo: (String, List<BoxDraft>) -> Unit,
+    onSave: (MedicineDraft, Boolean) -> Unit,
 ) {
-    // Kameradan gelenler yalnız boş alanları doldurur.
-    fun pick(saved: String?, read: String?) = saved?.ifEmpty { null } ?: read.orEmpty()
-    var name by rememberSaveable { mutableStateOf(pick(existing?.name, scan?.name)) }
-    var strength by rememberSaveable { mutableStateOf(pick(existing?.strength, scan?.strength)) }
-    var form by rememberSaveable { mutableStateOf(pick(existing?.form, scan?.form)) }
-    var ingredient by rememberSaveable { mutableStateOf(pick(existing?.ingredient, scan?.ingredient)) }
-    var manufacturer by rememberSaveable { mutableStateOf(pick(existing?.manufacturer, scan?.manufacturer)) }
-    var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
-    var expiry by rememberSaveable { mutableStateOf(pick(existing?.expiry, scan?.expiry)) }
-    val normalized = normalizeExpiry(expiry)
+    val medicine = existing?.medicine
+    var name by rememberSaveable { mutableStateOf(medicine?.name.orEmpty()) }
+    var strength by rememberSaveable { mutableStateOf(medicine?.strength.orEmpty()) }
+    var form by rememberSaveable { mutableStateOf(medicine?.form.orEmpty()) }
+    var ingredient by rememberSaveable { mutableStateOf(medicine?.ingredient.orEmpty()) }
+    var manufacturer by rememberSaveable { mutableStateOf(medicine?.manufacturer.orEmpty()) }
+    var note by rememberSaveable { mutableStateOf(medicine?.note.orEmpty()) }
+    var boxes by rememberSaveable {
+        mutableStateOf(
+            ArrayList(
+                existing?.boxes?.map { BoxDraft(it.id, it.expiry, it.barcode, it.serial) } ?: listOf(BoxDraft())
+            )
+        )
+    }
+    var removed by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    var ask by rememberSaveable { mutableStateOf<ScanMerge.Ask?>(null) }
+    var notice by rememberSaveable { mutableStateOf("") }
+    // Kayıtlı resmin yerine yenisi ancak istenirse geçer.
+    var newPhoto by rememberSaveable { mutableStateOf(medicine?.photo.isNullOrEmpty()) }
+
+    // Kameradan gelenler boş alanları doldurur; kutu tarihi farklıysa sorulur.
+    LaunchedEffect(scan) {
+        val read = scan ?: return@LaunchedEffect
+        name = name.ifEmpty { read.name }
+        strength = strength.ifEmpty { read.strength }
+        form = form.ifEmpty { read.form }
+        ingredient = ingredient.ifEmpty { read.ingredient }
+        manufacturer = manufacturer.ifEmpty { read.manufacturer }
+        val current = boxes.map { it.copy(expiry = normalizeExpiry(it.expiry) ?: it.expiry) }
+        when (val result = mergeScan(current, BoxDraft(expiry = read.expiry, barcode = read.barcode, serial = read.serial))) {
+            is ScanMerge.Done -> {
+                boxes = ArrayList(result.boxes)
+                notice = if (read.expiry.isEmpty()) "" else "Okunan son kullanma: ${read.expiry}. Kaydet'e basınca yazılır."
+            }
+            is ScanMerge.Ask -> ask = result
+        }
+        onScanUsed()
+    }
+
     val context = LocalContext.current
     val drugs = remember { DrugRepository.get(context) }
     // Öneriler yalnız kullanıcı adı elle yazarken görünür.
     var typing by remember { mutableStateOf(false) }
     val suggestions = remember(name, typing) { if (typing) drugs.db.search(name) else emptyList() }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var matches by remember { mutableStateOf<List<Drug>?>(null) }
+    var picked by remember { mutableStateOf<Drug?>(null) }
+
+    fun strengthOf(drug: Drug) = BoxText.strength(listOf(drug.name))
+    fun formOf(drug: Drug) = BoxText.form(listOf(drug.name))
+
+    /** overwrite: kullanıcının yazdıklarının yerine listedekiler geçsin. */
+    fun take(drug: Drug, overwrite: Boolean) {
+        fun merge(mine: String, listed: String) = if (listed.isNotEmpty() && (overwrite || mine.isEmpty())) listed else mine
+        name = merge(name, drug.shortName)
+        ingredient = merge(ingredient, drug.realIngredient)
+        manufacturer = merge(manufacturer, drug.company)
+        strength = merge(strength, strengthOf(drug))
+        form = merge(form, formOf(drug))
+    }
+
+    fun differences(drug: Drug): List<String> = listOf(
+        Triple("Ad", name, drug.shortName),
+        Triple("Etken madde", ingredient, drug.realIngredient),
+        Triple("Üretici", manufacturer, drug.company),
+        Triple("Doz", strength, strengthOf(drug)),
+        Triple("Biçim", form, formOf(drug)),
+    ).filter { (_, mine, listed) -> mine.isNotEmpty() && listed.isNotEmpty() && BoxText.key(mine) != BoxText.key(listed) }
+        .map { (label, mine, listed) -> "$label: $mine → $listed" }
+
+    // Yeni eklenen ilaç dolapta zaten varsa ikinci kart açmak yerine kutu eklensin.
+    val duplicate = if (existing != null) null else {
+        val barcodes = boxes.map { it.barcode }.filter { it.isNotEmpty() }.toSet()
+        all.firstOrNull { other -> other.boxes.any { it.barcode in barcodes } }
+            ?: all.firstOrNull {
+                name.isNotBlank() && BoxText.key(it.medicine.name) == BoxText.key(name) &&
+                    BoxText.key(it.medicine.strength) == BoxText.key(strength)
+            }
+    }
+    val valid = boxes.all { normalizeExpiry(it.expiry) != null }
+    fun ready() = boxes.map { it.copy(expiry = normalizeExpiry(it.expiry).orEmpty()) }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -66,46 +139,76 @@ fun MedicineForm(
                 Modifier.weight(1f).padding(start = 8.dp),
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
             )
-            if (onDelete != null) IconButton({ confirmDelete = true }) { Icon(Icons.Filled.Delete, "Sil") }
+            if (onDelete != null) IconButton({ confirmDelete = true }) { Icon(Icons.Filled.Delete, "İlacı sil") }
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val box = Modifier.size(120.dp).align(Alignment.CenterHorizontally).clip(MaterialTheme.shapes.medium)
-            if (picture != null) Image(picture.asImageBitmap(), "Kutu resmi", box)
-            else if (existing != null && existing.photo.isNotEmpty()) Photo(existing.photo, box)
+            val image = Modifier.size(120.dp).align(Alignment.CenterHorizontally).clip(MaterialTheme.shapes.medium)
+            val saved = medicine?.photo.orEmpty()
+            if (picture != null && newPhoto) Image(picture.asImageBitmap(), "Kutu resmi", image)
+            else if (saved.isNotEmpty()) Photo(saved, image)
+            if (picture != null && saved.isNotEmpty()) TextButton({ newPhoto = !newPhoto }, Modifier.align(Alignment.CenterHorizontally)) {
+                Text(if (newPhoto) "Eski resim kalsın" else "Yeni çekilen resmi kullan")
+            }
             OutlinedButton(onScan, Modifier.fillMaxWidth().height(52.dp)) { Text("Kutuyu kamerayla okut") }
+            if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.primary)
+            if (duplicate != null) Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("“${duplicate.medicine.name}” dolapta zaten var (${duplicate.boxes.size} kutu).")
+                    Button(
+                        { onAddTo(duplicate.medicine.id, ready()) },
+                        Modifier.fillMaxWidth().height(52.dp),
+                        enabled = valid && boxes.isNotEmpty(),
+                    ) { Text("Ona kutu olarak ekle") }
+                }
+            }
             Field("İlaç adı", name) { name = it; typing = true }
             suggestions.forEach { drug ->
                 SuggestionChip(
-                    onClick = {
-                        name = drug.shortName
-                        if (drug.realIngredient.isNotEmpty()) ingredient = drug.realIngredient
-                        manufacturer = drug.company
-                        BoxText.strength(listOf(drug.name)).let { if (it.isNotEmpty()) strength = it }
-                        BoxText.form(listOf(drug.name)).let { if (it.isNotEmpty()) form = it }
-                        typing = false
-                    },
+                    onClick = { take(drug, overwrite = true); typing = false },
                     label = { Text(drug.shortName, maxLines = 2) },
                 )
             }
-            Text("Yalnız ad yeterli, gerisini sonra ekleyebilirsiniz.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (name.isNotBlank()) TextButton({
+                typing = false
+                val listed = boxes.mapNotNull { drugs.db.byBarcode(it.barcode) }.distinctBy { it.shortName }
+                matches = listed.ifEmpty { drugs.db.similar(name, strength) }
+            }) { Text("Listeden tamamla") }
             Field("Doz (ör. 500 mg)", strength, KeyboardCapitalization.None) { strength = it }
-            OutlinedTextField(
-                expiry, { expiry = it.take(7) }, Modifier.fillMaxWidth(),
-                label = { Text("Son kullanma (ay ve yıl)") }, singleLine = true, isError = normalized == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                supportingText = {
-                    Text(
-                        when {
-                            normalized == null -> "Yalnız rakam yazın. Örnek: 0627"
-                            normalized.isEmpty() -> "Yalnız rakam yazın: 0627 → 06/2027"
-                            else -> "Kaydedilecek: $normalized"
-                        }
+
+            Text("Kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            boxes.forEachIndexed { index, box ->
+                val normalized = normalizeExpiry(box.expiry)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        box.expiry,
+                        { typed ->
+                            boxes = ArrayList(boxes).also { it[index] = box.copy(expiry = typed.take(7)) }
+                            notice = ""
+                        },
+                        Modifier.weight(1f),
+                        label = { Text("${index + 1}. kutu son kullanma") }, singleLine = true, isError = normalized == null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        supportingText = {
+                            Text(
+                                when {
+                                    normalized == null -> "Yalnız rakam yazın. Örnek: 0627"
+                                    normalized.isEmpty() -> "Ay ve yıl: 0627 → 06/2027"
+                                    else -> "Kaydedilecek: $normalized"
+                                }
+                            )
+                        },
                     )
-                },
-            )
+                    IconButton({
+                        if (box.id.isNotEmpty()) removed = ArrayList(removed + box.id)
+                        boxes = ArrayList(boxes).also { it.removeAt(index) }
+                    }) { Icon(Icons.Filled.Delete, "${index + 1}. kutuyu sil") }
+                }
+            }
+            OutlinedButton({ boxes = ArrayList(boxes + BoxDraft()) }, Modifier.fillMaxWidth()) { Text("+ Kutu ekle") }
+
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FORMS.forEach { option ->
                     FilterChip(
@@ -120,16 +223,78 @@ fun MedicineForm(
             OutlinedTextField(note, { note = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("Not") }, minLines = 3)
         }
         Button(
-            onClick = { onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, normalized.orEmpty())) },
+            onClick = {
+                onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, ready(), removed), newPhoto)
+            },
             modifier = Modifier.fillMaxWidth().padding(20.dp).height(60.dp),
-            enabled = name.isNotBlank() && normalized != null,
+            enabled = name.isNotBlank() && valid,
         ) { Text("Kaydet", style = MaterialTheme.typography.titleMedium) }
+    }
+
+    ask?.let { question ->
+        val read = question.scanned.expiry
+        val sameDate = question.canAdd && question.replace.any { boxes.getOrNull(it)?.expiry == read }
+        fun reply(index: Int?) {
+            val current = boxes.map { it.copy(expiry = normalizeExpiry(it.expiry) ?: it.expiry) }
+            boxes = ArrayList(answer(current, question, index))
+            notice = "Okunan son kullanma: $read. Kaydet'e basınca yazılır."
+            ask = null
+        }
+        AlertDialog(
+            onDismissRequest = { ask = null },
+            title = { Text("Okunan son kullanma: $read") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (sameDate) {
+                        Text("Bu tarihte bir kutu zaten var. Bu ikinci bir kutu mu?")
+                        Button({ reply(null) }, Modifier.fillMaxWidth()) { Text("Evet, yeni kutu") }
+                    } else {
+                        Text("Kayıttaki tarih farklı. Ne yapılsın?")
+                        question.replace.forEach { index ->
+                            val old = boxes.getOrNull(index)?.expiry.orEmpty()
+                            Button({ reply(index) }, Modifier.fillMaxWidth()) { Text("${index + 1}. kutu: $old yerine $read") }
+                        }
+                        if (question.canAdd) OutlinedButton({ reply(null) }, Modifier.fillMaxWidth()) { Text("Yeni kutu olarak ekle") }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ ask = null }) { Text(if (sameDate) "Hayır, aynı kutu" else "Eskisi kalsın") } },
+        )
+    }
+
+    matches?.let { list ->
+        AlertDialog(
+            onDismissRequest = { matches = null },
+            title = { Text(if (list.isEmpty()) "Listede bulunamadı" else "Bunlardan hangisi?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (list.isEmpty()) Text("İlaç adını kutudaki gibi yazıp yeniden deneyin.")
+                    list.forEach { drug ->
+                        OutlinedButton({
+                            matches = null
+                            if (differences(drug).isEmpty()) take(drug, overwrite = false) else picked = drug
+                        }, Modifier.fillMaxWidth()) { Text(drug.shortName) }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ matches = null }) { Text("Vazgeç") } },
+        )
+    }
+
+    picked?.let { drug ->
+        AlertDialog(
+            onDismissRequest = { picked = null },
+            title = { Text("Listedeki bilgiler farklı") },
+            text = { Text(differences(drug).joinToString("\n")) },
+            confirmButton = { TextButton({ take(drug, overwrite = true); picked = null }) { Text("Listedekini kullan") } },
+            dismissButton = { TextButton({ take(drug, overwrite = false); picked = null }) { Text("Benimkiler kalsın") } },
+        )
     }
 
     if (confirmDelete && onDelete != null) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("İlaç silinsin mi?") },
-        text = { Text("“${existing?.name}” dolaptan kaldırılacak.") },
+        text = { Text("“${medicine?.name}” ve bütün kutuları dolaptan kaldırılacak.") },
         confirmButton = { TextButton({ confirmDelete = false; onDelete() }) { Text("Sil") } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Vazgeç") } },
     )

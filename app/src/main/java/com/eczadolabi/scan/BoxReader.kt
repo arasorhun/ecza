@@ -18,6 +18,9 @@ data class ScanInfo(
     val form: String = "",
     /** "AA/YYYY" */
     val expiry: String = "",
+    /** Karekod ya da çizgili barkoddan. */
+    val barcode: String = "",
+    val serial: String = "",
     val manufacturer: String = "",
     /** Aynı ad en az 3 karede okundu. */
     val stable: Boolean = false,
@@ -26,6 +29,10 @@ data class ScanInfo(
 object BoxText {
     private val STRENGTH = Regex("""\b\d+([.,]\d+)?\s?(mg|mcg|µg|g|ml|iu)(\s?/\s?\d*([.,]\d+)?\s?(ml|g|doz))?(?![\p{L}])""", RegexOption.IGNORE_CASE)
     private val DATE = Regex("""(?<!\d)(0[1-9]|1[0-2])\s?[/.\-]\s?(20[2-4]\d)(?!\d)""")
+    /** Tarih, parti ve fiyat satırları ilaç adı olamaz. */
+    private val NOT_NAME = Regex("""(?<![a-z])(s\.?k\.?t|son kul|exp|mfg|u\.?r\.?t|uretim|lot|parti no|seri no|p\.?s\.?f|karekod|gtin)(?![a-z])""")
+    private val SHORT_DATE = Regex("""(?<!\d)\d{1,2}\s?[/.\-]\s?(20)?\d{2}(?!\d)""")
+
     private val SKIP = setOf(
         "tablet", "tabletler", "kapsul", "film", "kapli", "surup", "damla", "krem", "sprey", "jel", "merhem",
         "mg", "ml", "mcg", "skt", "exp", "lot", "parti", "seri", "urt", "recete", "receteyle", "satilir",
@@ -65,6 +72,7 @@ object BoxText {
 
     /** Satır ilaç adı olabilecekse temizlenmiş adı, değilse null döner. */
     fun nameIn(text: String): String? {
+        if (NOT_NAME.containsMatchIn(TurkishSearch.fold(text)) || SHORT_DATE.containsMatchIn(text)) return null
         val cleaned = STRENGTH.replace(text, " ").replace(Regex("""[®™©*]"""), "")
             .split(Regex("""\s+""")).filter { it.isNotBlank() }
         val words = cleaned.filter { w -> TurkishSearch.fold(w).filter(Char::isLetter) !in SKIP }
@@ -137,12 +145,12 @@ class ScanSession {
     private var strength = ""
     private val ingredients = LinkedHashSet<String>()
     private var form = ""
-    private var expiry = ""
+    private val dates = HashMap<String, Int>()
 
     /** Bu karede en iyi görüntüsü yenilenen adların anahtarlarını döner. */
     fun add(lines: List<TextLine>, width: Int, height: Int, sharpness: (TextLine) -> Float): Set<String> {
         val texts = lines.map { it.text }
-        BoxText.expiry(texts).let { if (it.isNotEmpty()) expiry = it }
+        BoxText.expiry(texts).let { if (it.isNotEmpty()) dates[it] = (dates[it] ?: 0) + 1 }
         if (strength.isEmpty()) strength = BoxText.strength(texts)
         if (form.isEmpty()) form = BoxText.form(texts)
         ingredients += BoxText.ingredients(texts)
@@ -169,6 +177,12 @@ class ScanSession {
 
     private fun ranked() = candidates.entries.sortedByDescending { it.value.total }
 
+    /** Üretim tarihi SKT'nin önüne geçmesin: en ileri tarih; tek karelik yanlış okuma elenir. */
+    private fun expiry(): String {
+        val repeated = dates.filterValues { it >= 2 }.keys
+        return repeated.ifEmpty { dates.keys }.maxByOrNull { it.substring(3) + it.substring(0, 2) } ?: ""
+    }
+
     fun bestKeys(): List<String> = ranked().take(4).map { it.key }
 
     fun info(): ScanInfo {
@@ -181,7 +195,7 @@ class ScanSession {
             name = first?.name ?: "",
             ingredient = ingredients.take(3).joinToString(" + "),
             alternatives = top.drop(1).map { it.name },
-            strength = strength, form = form, expiry = expiry,
+            strength = strength, form = form, expiry = expiry(),
             stable = (first?.seen ?: 0) >= 3,
         )
     }

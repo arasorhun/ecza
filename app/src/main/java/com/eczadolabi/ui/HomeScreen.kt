@@ -27,7 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eczadolabi.data.Profile
-import com.eczadolabi.data.db.Medicine
+import com.eczadolabi.data.Item
 import com.eczadolabi.search.TurkishSearch
 import com.eczadolabi.sync.SyncStatus
 import java.time.LocalDate
@@ -43,12 +43,16 @@ fun syncText(sync: SyncStatus): String {
     return "Son eşitleme: $time · ${sync.lastPeer} · ${sync.lastVia}"
 }
 
-private fun Medicine.state() = expiryState(expiry, LocalDate.now())
+/** En yakın son kullanma tarihi; kartta ve listelerde bu görünür. */
+private val Item.nearest: String
+    get() = boxes.map { it.expiry }.filter { parseExpiry(it) != null }.minByOrNull { parseExpiry(it)!! }.orEmpty()
+
+private fun Item.has(state: ExpiryState) = boxes.any { expiryState(it.expiry, LocalDate.now()) == state }
 
 @Composable
 fun Home(
     me: Profile,
-    medicines: List<Medicine>?,
+    items: List<Item>?,
     sync: SyncStatus,
     onAdd: () -> Unit,
     onOpen: (String) -> Unit,
@@ -57,11 +61,11 @@ fun Home(
 ) {
     val context = LocalContext.current
     val drugStatus by remember { DrugRepository.get(context) }.status.collectAsStateWithLifecycle()
-    val all = medicines.orEmpty()
-    val soon = all.count { it.state() == ExpiryState.SOON }
-    val past = all.count { it.state() == ExpiryState.PAST }
-    val attention = all.filter { it.state() == ExpiryState.PAST || it.state() == ExpiryState.SOON }
-        .sortedBy { parseExpiry(it.expiry) }
+    val all = items.orEmpty()
+    val soon = all.count { it.has(ExpiryState.SOON) }
+    val past = all.count { it.has(ExpiryState.PAST) }
+    val attention = all.filter { it.has(ExpiryState.PAST) || it.has(ExpiryState.SOON) }
+        .sortedBy { parseExpiry(it.nearest) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -102,8 +106,8 @@ fun Home(
         }
         if (attention.isNotEmpty()) {
             item { Text("Dikkat isteyenler", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-            items(attention, key = { it.id }) { MedicineCard(it) { onOpen(it.id) } }
-        } else if (medicines != null && all.isEmpty()) {
+            items(attention, key = { it.medicine.id }) { MedicineCard(it) { onOpen(it.medicine.id) } }
+        } else if (items != null && all.isEmpty()) {
             item { Empty("Dolabınız henüz boş.") }
         }
     }
@@ -121,21 +125,21 @@ private fun Count(count: Int, label: String, background: Color, content: Color, 
 
 @Composable
 fun MedicineList(
-    medicines: List<Medicine>?,
+    items: List<Item>?,
     query: String,
     filter: Filter,
     onQuery: (String) -> Unit,
     onFilter: (Filter) -> Unit,
     onOpen: (String) -> Unit,
 ) {
-    val filtered = medicines.orEmpty().filter {
+    val filtered = items.orEmpty().filter {
         when (filter) {
             Filter.ALL -> true
-            Filter.SOON -> it.state() == ExpiryState.SOON
-            Filter.PAST -> it.state() == ExpiryState.PAST
+            Filter.SOON -> it.has(ExpiryState.SOON)
+            Filter.PAST -> it.has(ExpiryState.PAST)
         }
     }
-    val shown = TurkishSearch.filterSorted(filtered, query, { it.name }, { it.ingredient })
+    val shown = TurkishSearch.filterSorted(filtered, query, { it.medicine.name }, { it.medicine.ingredient })
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -160,8 +164,8 @@ fun MedicineList(
                 }
             }
         }
-        if (medicines != null && shown.isEmpty()) item { Empty("Gösterilecek ilaç yok.") }
-        items(shown, key = { it.id }) { MedicineCard(it) { onOpen(it.id) } }
+        if (items != null && shown.isEmpty()) item { Empty("Gösterilecek ilaç yok.") }
+        items(shown, key = { it.medicine.id }) { MedicineCard(it) { onOpen(it.medicine.id) } }
     }
 }
 
@@ -174,7 +178,8 @@ private fun Empty(text: String) {
 }
 
 @Composable
-private fun MedicineCard(medicine: Medicine, onClick: () -> Unit) {
+private fun MedicineCard(item: Item, onClick: () -> Unit) {
+    val medicine = item.medicine
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -199,13 +204,15 @@ private fun MedicineCard(medicine: Medicine, onClick: () -> Unit) {
                 val details = listOf(medicine.strength, medicine.form).filter { it.isNotEmpty() }.joinToString(" · ")
                 if (details.isNotEmpty()) Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // Renk tek başına anlam taşımasın: yanında her zaman yazı var.
-                val (text, color) = when (medicine.state()) {
-                    ExpiryState.PAST -> "● Tarihi geçmiş ${medicine.expiry}" to MaterialTheme.colorScheme.error
-                    ExpiryState.SOON -> "● Yaklaşıyor ${medicine.expiry}" to Orange
-                    ExpiryState.OK -> "● SKT ${medicine.expiry}" to Green
+                val expiry = item.nearest
+                val (text, color) = when (expiryState(expiry, LocalDate.now())) {
+                    ExpiryState.PAST -> "● Tarihi geçmiş $expiry" to MaterialTheme.colorScheme.error
+                    ExpiryState.SOON -> "● Yaklaşıyor $expiry" to Orange
+                    ExpiryState.OK -> "● SKT $expiry" to Green
                     ExpiryState.NONE -> "SKT girilmemiş" to MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Text(text, color = color)
+                if (item.boxes.size != 1) Text("${item.boxes.size} kutu", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

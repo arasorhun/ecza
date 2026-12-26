@@ -6,7 +6,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
-/** İlaç temel bilgileri. Kutu, SKT ve stok Aşama 2'de ayrı tabloya gelecek. */
+/** İlaç temel bilgileri. Her kutu boxes tablosunda ayrı kayıttır. */
 @Entity(tableName = "medicines")
 data class Medicine(
     @PrimaryKey val id: String,
@@ -25,9 +25,44 @@ data class Medicine(
     val deleted: Boolean,
     /** photos/ klasöründeki dosya adı; yoksa boş. */
     val photo: String,
-    /** "AA/YYYY" ya da boş. Aşama 2'de kutu kayıtlarına taşınacak. */
+    /** 0.6 ve öncesinden kalan alan; SKT artık kutuda. */
     val expiry: String,
 )
+
+/** Evdeki tek bir kutu. */
+@Entity(tableName = "boxes")
+data class Box(
+    @PrimaryKey val id: String,
+    val medicineId: String,
+    /** "AA/YYYY" ya da boş. */
+    val expiry: String,
+    val barcode: String,
+    /** Karekoddaki seri numarası; yoksa boş. */
+    val serial: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val updatedBy: String,
+    val version: Int,
+    val deleted: Boolean,
+)
+
+@Dao
+interface BoxDao {
+    @Query("SELECT * FROM boxes")
+    fun observeAll(): Flow<List<Box>>
+
+    @Query("SELECT * FROM boxes")
+    suspend fun all(): List<Box>
+
+    @Query("SELECT * FROM boxes WHERE id = :id")
+    suspend fun find(id: String): Box?
+
+    @Query("SELECT * FROM boxes WHERE medicineId = :medicineId AND deleted = 0")
+    suspend fun of(medicineId: String): List<Box>
+
+    @Upsert
+    suspend fun upsert(box: Box)
+}
 
 @Dao
 interface MedicineDao {
@@ -51,9 +86,10 @@ interface MedicineDao {
 }
 
 // Şema değişirse sürüm artırılır ve Migration yazılır; veri silen geri dönüş kullanılmaz.
-@Database(entities = [Medicine::class], version = 2, exportSchema = false)
+@Database(entities = [Medicine::class, Box::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun medicines(): MedicineDao
+    abstract fun boxes(): BoxDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -63,11 +99,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Her ilaca bir kutu. Kimlik ve sürüm ilaçtan türetilir ki iki telefon aynı kutuyu üretsin.
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS boxes (id TEXT NOT NULL, medicineId TEXT NOT NULL, expiry TEXT NOT NULL, " +
+                        "barcode TEXT NOT NULL, serial TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "updatedBy TEXT NOT NULL, version INTEGER NOT NULL, deleted INTEGER NOT NULL, PRIMARY KEY(id))"
+                )
+                db.execSQL(
+                    "INSERT INTO boxes SELECT id || ':1', id, expiry, '', '', createdAt, updatedAt, updatedBy, version, 0 " +
+                        "FROM medicines WHERE deleted = 0"
+                )
+            }
+        }
+
         @Volatile private var instance: AppDatabase? = null
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "ecza.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build().also { instance = it }
         }
     }

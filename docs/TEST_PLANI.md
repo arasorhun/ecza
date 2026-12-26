@@ -50,3 +50,18 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 4. Ayarlar > "Veritabanını güncelle": "Listeniz güncel" ya da güncellendi mesajı (ilk kez gerçek telefonda deneniyor).
 5. "Dosyadan yükle" ile indirilen TİTCK Excel'i yükleniyor; yanlış dosyada eski liste korunuyor.
 6. Bluetooth'u hızlı ayarlardan açınca Ayarlar'da "açık" görünüyor.
+
+## Kutu, kamera ve yedek testleri (0.7)
+İki telefona da 0.7 kurulur (0.6 ile 0.7 birbiriyle eşitlenmez). Silmeden, üzerine kurun.
+1. Eski ilaçlar, SKT'leri ve aile bağlantısı duruyor.
+2. Küçük karekod: 2x'e basıp biraz uzaktan tutunca (gerekirse görüntüye dokunup) okunuyor.
+3. Kayıtlı ilacı açıp farklı tarihli yüzü okutun: "... yerine ..." sorusu çıkıyor, seçilen tarih kaydediliyor.
+4. Tarih yüzünü okuturken ilaç adı değişmiyor; "SKT", "LOT" ad olarak önerilmiyor.
+5. Dolapta olan ilacı yeniden ekleyin: "Ona kutu olarak ekle" çıkıyor, kartta "2 kutu" yazıyor.
+6. Bir kutuyu silin: ilaç kalıyor, diğer kutu duruyor.
+7. Eski bir kayıtta "Listeden tamamla": doğru ilaç seçeneklerde, boş alanlar doluyor, farklar soruluyor.
+8. Barkodu etiketli kutu: "Bunlardan hangisi?" listesinde doğrusu var.
+9. Kutu resminde eller eskisinden az görünüyor.
+10. İki telefonda aynı ilaca birer kutu ekleyin: ikisinde de iki kutu da görünüyor.
+11. "Yedek al", sonra "Yedekten yükle": hata yok, kayıtlar çiftlenmiyor.
+12. Yanlış bir dosya seçince "okunamadı" yazıyor, dolap değişmiyor.

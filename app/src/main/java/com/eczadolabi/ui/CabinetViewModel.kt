@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.eczadolabi.data.BoxDraft
 import com.eczadolabi.data.MedicineDraft
 import com.eczadolabi.data.MedicineRepository
 import com.eczadolabi.data.Profile
@@ -17,10 +18,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class CabinetViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = MedicineRepository(AppDatabase.get(app).medicines())
+    private val repo = MedicineRepository(AppDatabase.get(app))
 
     /** null: henüz yükleniyor. */
-    val medicines = repo.medicines.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val items = repo.items.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val photos = PhotoStore(app)
 
@@ -33,8 +34,13 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
         scanPicture = null
     }
 
-    fun save(id: String?, draft: MedicineDraft, profile: Profile) {
-        val picture = scanPicture
+    fun addBoxes(id: String, boxes: List<BoxDraft>, profile: Profile) {
+        clearScan()
+        viewModelScope.launch { repo.addBoxes(id, boxes, profile) }
+    }
+
+    fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile) {
+        val picture = scanPicture.takeIf { usePhoto }
         clearScan()
         viewModelScope.launch {
             val name = picture?.let { withContext(Dispatchers.IO) { photos.save(it) } }

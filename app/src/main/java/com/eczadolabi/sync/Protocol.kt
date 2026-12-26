@@ -17,13 +17,30 @@ data class SyncRecord(
     val version: Int,
     val deleted: Boolean,
     val photo: String,
-    val expiry: String,
     val image: ByteArray? = null,
 )
+
+/** Bir kutunun ağda ve yedekte taşınan hali. */
+data class BoxRecord(
+    val id: String,
+    val medicineId: String,
+    val expiry: String,
+    val barcode: String,
+    val serial: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val updatedBy: String,
+    val version: Int,
+    val deleted: Boolean,
+)
+
+/** İlaçlar ve kutular birlikte. */
+data class Records(val medicines: List<SyncRecord>, val boxes: List<BoxRecord>)
 
 data class Stamp(val id: String, val version: Int, val updatedAt: Long, val updatedBy: String)
 
 val SyncRecord.stamp get() = Stamp(id, version, updatedAt, updatedBy)
+val BoxRecord.stamp get() = Stamp(id, version, updatedAt, updatedBy)
 
 /** İki telefon da aynı kazananı seçsin diye tek kural. */
 fun Stamp.isNewerThan(other: Stamp?): Boolean = when {
@@ -38,16 +55,17 @@ fun digest(stamps: List<Stamp>): String =
     Crypto.tag(stamps.sortedBy { it.id }.joinToString(";") { "${it.id},${it.version},${it.updatedAt},${it.updatedBy}" })
 
 interface SyncStore {
+    /** İlaç ve kutu damgaları; kimlikler çakışmaz. */
     fun stamps(): List<Stamp>
 
     /** Bu telefonda dosyası bulunan resimler. */
     fun photos(): Set<String>
 
     /** withImage: karşıda resim yoksa dosyayı da ekle. */
-    fun records(ids: List<String>, withImage: (String) -> Boolean): List<SyncRecord>
+    fun records(ids: List<String>, withImage: (String) -> Boolean): Records
 
     /** Yalnız yereldekinden yeni olanları yazar. */
-    fun apply(records: List<SyncRecord>)
+    fun apply(records: Records)
 }
 
 data class Cabinet(val id: String, val name: String, val key: String)
@@ -96,7 +114,7 @@ object SyncSession {
 
     private class Have(val stamps: Map<String, Stamp>, val photos: Set<String>)
 
-    private fun missing(store: SyncStore, theirs: Have): List<SyncRecord> {
+    private fun missing(store: SyncStore, theirs: Have): Records {
         val ids = store.stamps().filter { it.isNewerThan(theirs.stamps[it.id]) }.map { it.id }
         return store.records(ids) { it !in theirs.photos }
     }
@@ -115,19 +133,51 @@ object SyncSession {
         return Have(stamps.associateBy { it.id }, List(count()) { readText() }.toSet())
     }
 
-    private fun DataOutputStream.writeRecords(records: List<SyncRecord>) {
-        writeInt(records.size)
-        records.forEach { r ->
-            listOf(r.id, r.name, r.ingredient, r.strength, r.form, r.manufacturer, r.note, r.updatedBy, r.photo, r.expiry)
+    private const val BACKUP = "ECZAYEDEK1"
+
+    /** Yedek dosyası: ağdaki kayıt biçiminin aynısı, resimlerle. Aile anahtarı girmez. */
+    fun backup(store: SyncStore): ByteArray = write {
+        writeText(BACKUP)
+        writeRecords(store.records(store.stamps().map { it.id }) { true })
+    }
+
+    /** Dosya bu biçimde değilse ya da yarımsa IOException; hiçbir şey uygulanmadan döner. */
+    fun readBackup(data: ByteArray): Records = try {
+        read(data) {
+            if (readText() != BACKUP) throw IOException("Yedek dosyası değil")
+            readRecords()
+        }
+    } catch (e: IOException) {
+        throw e
+    } catch (e: RuntimeException) {
+        throw IOException("Yedek dosyası bozuk", e)
+    }
+
+    private fun DataOutputStream.writeRecords(all: Records) {
+        writeInt(all.medicines.size)
+        all.medicines.forEach { r ->
+            listOf(r.id, r.name, r.ingredient, r.strength, r.form, r.manufacturer, r.note, r.updatedBy, r.photo)
                 .forEach { writeText(it) }
             writeLong(r.createdAt); writeLong(r.updatedAt); writeInt(r.version); writeBoolean(r.deleted)
             writeInt(r.image?.size ?: -1)
             r.image?.let { write(it) }
         }
+        writeInt(all.boxes.size)
+        all.boxes.forEach { b ->
+            listOf(b.id, b.medicineId, b.expiry, b.barcode, b.serial, b.updatedBy).forEach { writeText(it) }
+            writeLong(b.createdAt); writeLong(b.updatedAt); writeInt(b.version); writeBoolean(b.deleted)
+        }
     }
 
-    private fun DataInputStream.readRecords(): List<SyncRecord> = List(count()) {
-        val t = List(10) { readText() }
+    private fun DataInputStream.readRecords() = Records(List(count()) { readMedicine() }, List(count()) { readBox() })
+
+    private fun DataInputStream.readBox(): BoxRecord {
+        val t = List(6) { readText() }
+        return BoxRecord(t[0], t[1], t[2], t[3], t[4], readLong(), readLong(), t[5], readInt(), readBoolean())
+    }
+
+    private fun DataInputStream.readMedicine(): SyncRecord {
+        val t = List(9) { readText() }
         val createdAt = readLong()
         val updatedAt = readLong()
         val version = readInt()
@@ -135,7 +185,7 @@ object SyncSession {
         val size = readInt()
         if (size > available()) throw IOException("Geçersiz veri")
         val image = if (size < 0) null else ByteArray(size).also { readFully(it) }
-        SyncRecord(t[0], t[1], t[2], t[3], t[4], t[5], t[6], createdAt, updatedAt, t[7], version, deleted, t[8], t[9], image)
+        return SyncRecord(t[0], t[1], t[2], t[3], t[4], t[5], t[6], createdAt, updatedAt, t[7], version, deleted, t[8], image)
     }
 
     private fun DataInputStream.count(): Int =

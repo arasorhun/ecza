@@ -12,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import android.widget.Toast
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -35,7 +37,10 @@ private const val SCAN_FOR = "scanfor:"
 @Composable
 fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     val profileState by pairing.profile.collectAsStateWithLifecycle()
-    val medicines by cabinet.medicines.collectAsStateWithLifecycle()
+    val items by cabinet.items.collectAsStateWithLifecycle()
+    // Kamera açılıp kapanırken formda yazılanlar kaybolmasın.
+    val forms = rememberSaveableStateHolder()
+    var scanFromForm by rememberSaveable { mutableStateOf(false) }
     var route by rememberSaveable { mutableStateOf(HOME) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
@@ -44,6 +49,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.safeDrawingPadding()) {
             val me = profileState.profile
+            val context = LocalContext.current
             if (me != null && me.cabinetId.isNotEmpty()) UpdateQuestion()
             when {
                 !profileState.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -58,7 +64,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                 route == LIST -> Tabs(route, { route = it }) {
                     BackHandler { route = HOME }
                     MedicineList(
-                        medicines, query, filter,
+                        items, query, filter,
                         onQuery = { query = it },
                         onFilter = { filter = it },
                         onOpen = { route = EDIT + it },
@@ -66,50 +72,60 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                 }
                 route == SCAN || route.startsWith(SCAN_FOR) -> {
                     val target = if (route == SCAN) NEW else EDIT + route.removePrefix(SCAN_FOR)
-                    BackHandler { route = if (route == SCAN) HOME else target }
-                    val context = LocalContext.current
+                    val cancel = { route = if (route == SCAN && !scanFromForm) HOME else target }
+                    BackHandler { cancel() }
                     val drugs = remember { DrugRepository.get(context) }
                     ScanScreen(
                         lookup = { drugs.db.byBarcode(it) },
+                        similar = { name, strength -> drugs.db.similar(name, strength) },
                         onDone = { info, picture ->
                             cabinet.scan = info
-                            cabinet.scanPicture = picture
+                            if (picture != null) cabinet.scanPicture = picture
                             route = target
                         },
                         onManual = { route = target },
                     )
                 }
-                route == NEW -> {
-                    val back = { cabinet.clearScan(); route = HOME }
-                    BackHandler { back() }
-                    MedicineForm(
-                        null, cabinet.scan, cabinet.scanPicture,
-                        onScan = { route = SCAN },
-                        onBack = back,
-                        onDelete = null,
-                    ) {
-                        cabinet.save(null, it, me)
+                route == NEW || route.startsWith(EDIT) -> {
+                    val key = route
+                    val id = if (key == NEW) null else key.removePrefix(EDIT)
+                    val back = {
+                        cabinet.clearScan()
+                        forms.removeState(key)
                         route = HOME
                     }
-                }
-                route.startsWith(EDIT) -> {
-                    val back = { cabinet.clearScan(); route = HOME }
                     BackHandler { back() }
-                    val item = medicines?.firstOrNull { it.id == route.removePrefix(EDIT) }
-                    if (item != null) MedicineForm(
-                        item, cabinet.scan, cabinet.scanPicture,
-                        onScan = { route = SCAN_FOR + item.id },
-                        onBack = back,
-                        onDelete = { cabinet.delete(item.id, me); back() },
-                    ) {
-                        cabinet.save(item.id, it, me)
-                        route = HOME
+                    val item = items?.firstOrNull { it.medicine.id == id }
+                    if (id == null || item != null) forms.SaveableStateProvider(key) {
+                        MedicineForm(
+                            item, items.orEmpty(), cabinet.scan, cabinet.scanPicture,
+                            onScanUsed = { cabinet.scan = null },
+                            onScan = {
+                                scanFromForm = true
+                                route = if (id == null) SCAN else SCAN_FOR + id
+                            },
+                            onBack = back,
+                            onDelete = item?.let { { cabinet.delete(it.medicine.id, me); back() } },
+                            onAddTo = { other, boxes ->
+                                cabinet.addBoxes(other, boxes, me)
+                                Toast.makeText(context, "Kutu eklendi", Toast.LENGTH_SHORT).show()
+                                back()
+                            },
+                        ) { draft, usePhoto ->
+                            cabinet.save(id, draft, usePhoto, me)
+                            back()
+                        }
                     }
                 }
                 else -> Tabs(HOME, { route = it }) {
                     Home(
-                        me, medicines, sync,
-                        onAdd = { cabinet.clearScan(); route = SCAN },
+                        me, items, sync,
+                        onAdd = {
+                            cabinet.clearScan()
+                            forms.removeState(NEW)
+                            scanFromForm = false
+                            route = SCAN
+                        },
                         onOpen = { route = EDIT + it },
                         onList = { filter = it; query = ""; route = LIST },
                         onFamily = { pairing.cancel(); route = FAMILY },
