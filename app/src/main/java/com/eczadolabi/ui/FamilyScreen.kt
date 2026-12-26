@@ -42,12 +42,13 @@ fun FamilyScreen(me: Profile, vm: PairingViewModel, onBack: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
-            Text("Aile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Ayarlar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Text(me.cabinetName, style = MaterialTheme.typography.headlineSmall)
         Text("${me.name} · ${if (me.admin) "yönetici" else "üye"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         SyncCard(me, vm)
         PairScreen(state, vm, canInvite = true)
+        DrugCard()
     }
 }
 
@@ -67,7 +68,7 @@ fun JoinScreen(me: Profile, vm: PairingViewModel) {
             Text("Aileye katıl", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Text(
-            "${me.name}, dolabı kurmuş kişinin telefonunda sağ üstteki kişi simgesine, sonra “Aile üyesi ekle”ye basılsın. Çıkan kodu okutun.",
+            "${me.name}, dolabı kurmuş kişinin telefonunda alttaki “Ayarlar” sekmesine, sonra “Aile üyesi ekle”ye basılsın. Çıkan kodu okutun.",
             textAlign = TextAlign.Center,
         )
         PairScreen(state, vm, canInvite = false)

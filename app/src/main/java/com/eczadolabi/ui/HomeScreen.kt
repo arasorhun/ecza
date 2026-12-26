@@ -13,6 +13,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eczadolabi.drug.DrugRepository
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +55,8 @@ fun Home(
     onList: (Filter) -> Unit,
     onFamily: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val drugStatus by remember { DrugRepository.get(context) }.status.collectAsStateWithLifecycle()
     val all = medicines.orEmpty()
     val soon = all.count { it.state() == ExpiryState.SOON }
     val past = all.count { it.state() == ExpiryState.PAST }
@@ -66,6 +73,7 @@ fun Home(
             TextButton(onFamily, contentPadding = PaddingValues(0.dp)) {
                 Text(if (me.key.isEmpty()) "Eşitleme kapalı: aileyi yeniden bağlayın" else syncText(sync))
             }
+            if (drugStatus.broken.isNotEmpty()) BrokenNotice(drugStatus)
         }
         item {
             Card(

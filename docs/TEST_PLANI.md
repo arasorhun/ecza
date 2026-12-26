@@ -42,3 +42,11 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 5. Bir telefonda uygulama kapalıyken ekle, sonra aç: eksik kayıt geliyor.
 6. Kutu resmi diğer telefonda görünüyor.
 7. "Kutuyu kamerayla okut" 0.5'te de çalışıyor.
+
+## İlaç listesi testleri (0.6)
+1. İnternet kapalıyken kutunun karekodunu okut: ad, etken madde, firma ve SKT geliyor.
+2. Ad alanına "parol" yaz: öneriler çıkıyor; dokununca alanlar doluyor.
+3. SKT'ye 0627 yaz: "06/2027" olarak kaydediliyor.
+4. Ayarlar > "Veritabanını güncelle": "Listeniz güncel" ya da güncellendi mesajı (ilk kez gerçek telefonda deneniyor).
+5. "Dosyadan yükle" ile indirilen TİTCK Excel'i yükleniyor; yanlış dosyada eski liste korunuyor.
+6. Bluetooth'u hızlı ayarlardan açınca Ayarlar'da "açık" görünüyor.

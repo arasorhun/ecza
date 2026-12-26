@@ -13,3 +13,12 @@ class ExpiryTest {
         assertEquals(ExpiryState.NONE, expiryState("", today))
     }
 }
+
+class ExpiryInputTest {
+    @Test fun rakamlarTariheCevrilir() {
+        for (input in listOf("0627", "062027", "06/27", "06.2027")) assertEquals(input, "06/2027", normalizeExpiry(input))
+        assertEquals("", normalizeExpiry(""))
+        assertEquals(null, normalizeExpiry("1327"))
+        assertEquals(null, normalizeExpiry("06202"))
+    }
+}

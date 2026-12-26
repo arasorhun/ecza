@@ -1,8 +1,12 @@
 package com.eczadolabi.sync
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -92,6 +96,16 @@ class SyncEngine private constructor(private val context: Context) {
     private var wantedEndpoint: CompletableDeferred<Link>? = null
 
     init {
+        // Bluetooth sonradan açılıp kapanırsa radyoları yeniden kur.
+        context.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(c: Context, intent: Intent) {
+                    val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)
+                    if (visible && (state == BluetoothAdapter.STATE_ON || state == BluetoothAdapter.STATE_OFF)) restart()
+                }
+            },
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+        )
         scope.launch {
             profiles.profile.collect {
                 val changed = me?.key != it?.key
@@ -110,6 +124,10 @@ class SyncEngine private constructor(private val context: Context) {
     fun onVisible() {
         visible = true
         restart()
+    }
+
+    fun onResume() {
+        if (visible && nearby == null && bluetoothReady()) restart()
     }
 
     fun onHidden() {

@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.eczadolabi.drug.DrugRepository
 import com.eczadolabi.sync.SyncEngine
 import com.eczadolabi.ui.App
 import com.eczadolabi.ui.CabinetViewModel
@@ -29,6 +30,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         SyncEngine.get(this).onVisible()
+        DrugRepository.get(this).checkIfDue()
+    }
+
+    // İzin penceresinden dönünce Bluetooth hemen devreye girsin.
+    override fun onResume() {
+        super.onResume()
+        SyncEngine.get(this).onResume()
     }
 
     override fun onStop() {

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eczadolabi.R
+import androidx.compose.ui.platform.LocalContext
+import com.eczadolabi.drug.DrugRepository
 import com.eczadolabi.scan.ScanScreen
 
 private const val HOME = "home"
@@ -42,6 +44,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.safeDrawingPadding()) {
             val me = profileState.profile
+            if (me != null && me.cabinetId.isNotEmpty()) UpdateQuestion()
             when {
                 !profileState.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 me == null -> Welcome(
@@ -64,7 +67,10 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                 route == SCAN || route.startsWith(SCAN_FOR) -> {
                     val target = if (route == SCAN) NEW else EDIT + route.removePrefix(SCAN_FOR)
                     BackHandler { route = if (route == SCAN) HOME else target }
+                    val context = LocalContext.current
+                    val drugs = remember { DrugRepository.get(context) }
                     ScanScreen(
+                        lookup = { drugs.db.byBarcode(it) },
                         onDone = { info, picture ->
                             cabinet.scan = info
                             cabinet.scanPicture = picture
@@ -123,7 +129,7 @@ private fun Tabs(route: String, onSelect: (String) -> Unit, content: @Composable
             listOf(
                 Triple(HOME, "Ana Sayfa", Icons.Filled.Home),
                 Triple(LIST, "İlaçlar", Icons.AutoMirrored.Filled.List),
-                Triple(FAMILY, "Aile", Icons.Filled.Person),
+                Triple(FAMILY, "Ayarlar", Icons.Filled.Settings),
             ).forEach { (target, label, icon) ->
                 NavigationBarItem(
                     selected = route == target,

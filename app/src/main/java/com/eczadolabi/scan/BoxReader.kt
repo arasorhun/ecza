@@ -18,6 +18,7 @@ data class ScanInfo(
     val form: String = "",
     /** "AA/YYYY" */
     val expiry: String = "",
+    val manufacturer: String = "",
     /** Aynı ad en az 3 karede okundu. */
     val stable: Boolean = false,
 )

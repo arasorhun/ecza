@@ -20,6 +20,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.input.KeyboardType
 import com.eczadolabi.scan.ScanInfo
+import com.eczadolabi.scan.BoxText
+import com.eczadolabi.drug.DrugRepository
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -44,10 +47,15 @@ fun MedicineForm(
     var strength by rememberSaveable { mutableStateOf(pick(existing?.strength, scan?.strength)) }
     var form by rememberSaveable { mutableStateOf(pick(existing?.form, scan?.form)) }
     var ingredient by rememberSaveable { mutableStateOf(pick(existing?.ingredient, scan?.ingredient)) }
-    var manufacturer by rememberSaveable { mutableStateOf(existing?.manufacturer ?: "") }
+    var manufacturer by rememberSaveable { mutableStateOf(pick(existing?.manufacturer, scan?.manufacturer)) }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
     var expiry by rememberSaveable { mutableStateOf(pick(existing?.expiry, scan?.expiry)) }
-    val expiryOk = expiry.isBlank() || parseExpiry(expiry) != null
+    val normalized = normalizeExpiry(expiry)
+    val context = LocalContext.current
+    val drugs = remember { DrugRepository.get(context) }
+    // Öneriler yalnız kullanıcı adı elle yazarken görünür.
+    var typing by remember { mutableStateOf(false) }
+    val suggestions = remember(name, typing) { if (typing) drugs.db.search(name) else emptyList() }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
@@ -68,14 +76,35 @@ fun MedicineForm(
             if (picture != null) Image(picture.asImageBitmap(), "Kutu resmi", box)
             else if (existing != null && existing.photo.isNotEmpty()) Photo(existing.photo, box)
             OutlinedButton(onScan, Modifier.fillMaxWidth().height(52.dp)) { Text("Kutuyu kamerayla okut") }
-            Field("İlaç adı", name) { name = it }
+            Field("İlaç adı", name) { name = it; typing = true }
+            suggestions.forEach { drug ->
+                SuggestionChip(
+                    onClick = {
+                        name = drug.shortName
+                        if (drug.realIngredient.isNotEmpty()) ingredient = drug.realIngredient
+                        manufacturer = drug.company
+                        BoxText.strength(listOf(drug.name)).let { if (it.isNotEmpty()) strength = it }
+                        BoxText.form(listOf(drug.name)).let { if (it.isNotEmpty()) form = it }
+                        typing = false
+                    },
+                    label = { Text(drug.shortName, maxLines = 2) },
+                )
+            }
             Text("Yalnız ad yeterli, gerisini sonra ekleyebilirsiniz.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Field("Doz (ör. 500 mg)", strength, KeyboardCapitalization.None) { strength = it }
             OutlinedTextField(
                 expiry, { expiry = it.take(7) }, Modifier.fillMaxWidth(),
-                label = { Text("Son kullanma (AA/YYYY)") }, singleLine = true, isError = !expiryOk,
+                label = { Text("Son kullanma (ay ve yıl)") }, singleLine = true, isError = normalized == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                supportingText = if (expiryOk) null else { { Text("Örnek: 06/2027") } },
+                supportingText = {
+                    Text(
+                        when {
+                            normalized == null -> "Yalnız rakam yazın. Örnek: 0627"
+                            normalized.isEmpty() -> "Yalnız rakam yazın: 0627 → 06/2027"
+                            else -> "Kaydedilecek: $normalized"
+                        }
+                    )
+                },
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FORMS.forEach { option ->
@@ -91,11 +120,9 @@ fun MedicineForm(
             OutlinedTextField(note, { note = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("Not") }, minLines = 3)
         }
         Button(
-            onClick = { val month = parseExpiry(expiry)
-                val normal = month?.let { "%02d/%d".format(it.monthValue, it.year) } ?: ""
-                onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, normal)) },
+            onClick = { onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, normalized.orEmpty())) },
             modifier = Modifier.fillMaxWidth().padding(20.dp).height(60.dp),
-            enabled = name.isNotBlank() && expiryOk,
+            enabled = name.isNotBlank() && normalized != null,
         ) { Text("Kaydet", style = MaterialTheme.typography.titleMedium) }
     }
 
@@ -116,7 +143,7 @@ private fun Field(
     onChange: (String) -> Unit,
 ) {
     OutlinedTextField(
-        value, { onChange(it.take(80)) }, Modifier.fillMaxWidth(),
+        value, { onChange(it.take(120)) }, Modifier.fillMaxWidth(),
         label = { Text(label) }, singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = capitalization),
     )

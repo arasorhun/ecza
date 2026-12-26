@@ -33,6 +33,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.eczadolabi.drug.BoxCode
+import com.eczadolabi.drug.Drug
+import com.eczadolabi.drug.Karekod
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -40,7 +46,7 @@ import java.util.concurrent.Executors
 
 /** Canlı kamera: kullanıcı kutuyu tutar, uygulama okur ve en net kareyi saklar. */
 @Composable
-fun ScanScreen(onDone: (ScanInfo, Bitmap?) -> Unit, onManual: () -> Unit) {
+fun ScanScreen(lookup: (String) -> Drug?, onDone: (ScanInfo, Bitmap?) -> Unit, onManual: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     var granted by remember {
@@ -52,20 +58,37 @@ fun ScanScreen(onDone: (ScanInfo, Bitmap?) -> Unit, onManual: () -> Unit) {
     var info by remember { mutableStateOf(ScanInfo()) }
     var picture by remember { mutableStateOf<Bitmap?>(null) }
     var chosen by remember { mutableStateOf<String?>(null) }
+    var code by remember { mutableStateOf<BoxCode?>(null) }
+    var drug by remember { mutableStateOf<Drug?>(null) }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Kutuyu kameraya tutun", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Önce karekodu, sonra ilaç adının yazdığı yüzü gösterin.")
         Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
             if (granted) {
-                Camera(context, owner) { newInfo, newPicture ->
+                Camera(context, owner, onCode = { found ->
+                    // Son kullanma tarihi olan karekod, düz barkoda tercih edilir.
+                    if (code == null || (code?.expiry.isNullOrEmpty() && found.expiry.isNotEmpty())) code = found
+                    if (drug == null) drug = lookup(found.barcode)
+                }) { newInfo, newPicture ->
                     info = newInfo
-                    picture = newPicture
+                    if (newPicture != null) picture = newPicture
                 }
             } else {
                 Button({ ask.launch(Manifest.permission.CAMERA) }) { Text("Kamera iznini ver") }
             }
         }
-        val name = chosen ?: info.name
+        // Barkod listede bulunduysa bilgiler listeden gelir; kamera okuması yalnız eksikleri doldurur.
+        val known = drug
+        val shown = info.copy(
+            name = known?.shortName ?: chosen ?: info.name,
+            strength = known?.let { BoxText.strength(listOf(it.name)).ifEmpty { info.strength } } ?: info.strength,
+            form = known?.let { BoxText.form(listOf(it.name)).ifEmpty { info.form } } ?: info.form,
+            ingredient = known?.realIngredient?.ifEmpty { null } ?: info.ingredient,
+            manufacturer = known?.company.orEmpty(),
+            expiry = code?.expiry?.ifEmpty { null } ?: info.expiry,
+        )
+        val name = shown.name
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 picture?.let {
@@ -74,34 +97,41 @@ fun ScanScreen(onDone: (ScanInfo, Bitmap?) -> Unit, onManual: () -> Unit) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(name.ifEmpty { "İlaç adı aranıyor…" }, style = MaterialTheme.typography.titleLarge)
-                    val details = listOf(info.strength, info.form).filter { it.isNotEmpty() }.joinToString(" · ")
+                    val details = listOf(shown.strength, shown.form).filter { it.isNotEmpty() }.joinToString(" · ")
                     if (details.isNotEmpty()) Text(details)
-                    if (info.ingredient.isNotEmpty()) Text("Etken madde: ${info.ingredient}")
+                    if (shown.ingredient.isNotEmpty()) Text("Etken madde: ${shown.ingredient}")
+                    if (known != null) Text("✓ TİTCK listesinde bulundu", color = MaterialTheme.colorScheme.primary)
+                    else if (code != null) Text("Barkod listede yok; adı yazıdan okunuyor.")
                     Text(
-                        if (info.expiry.isEmpty()) "Son kullanma için kutunun tarihli yüzünü gösterin"
-                        else "Son kullanma: ${info.expiry}",
+                        if (shown.expiry.isEmpty()) "Son kullanma için karekodu ya da tarihli yüzü gösterin"
+                        else "Son kullanma: ${shown.expiry}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
-        if (info.alternatives.isNotEmpty()) Text("Ad yanlışsa doğrusuna dokunun:")
-        if (info.alternatives.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (known == null && info.alternatives.isNotEmpty()) Text("Ad yanlışsa doğrusuna dokunun:")
+        if (known == null && info.alternatives.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (listOf(info.name) + info.alternatives).forEach { option ->
                 SuggestionChip(onClick = { chosen = option }, label = { Text(option) })
             }
         }
         Button(
-            onClick = { onDone(info.copy(name = name), picture) },
+            onClick = { onDone(shown, picture) },
             modifier = Modifier.fillMaxWidth().height(60.dp),
             enabled = name.isNotEmpty(),
-        ) { Text(if (info.stable) "Tamam, devam et" else "Devam et", style = MaterialTheme.typography.titleMedium) }
+        ) { Text(if (info.stable || known != null) "Tamam, devam et" else "Devam et", style = MaterialTheme.typography.titleMedium) }
         TextButton(onManual, Modifier.fillMaxWidth()) { Text("Kamerasız, elle yaz") }
     }
 }
 
 @Composable
-private fun Camera(context: Context, owner: LifecycleOwner, onRead: (ScanInfo, Bitmap?) -> Unit) {
+private fun Camera(
+    context: Context,
+    owner: LifecycleOwner,
+    onCode: (BoxCode) -> Unit,
+    onRead: (ScanInfo, Bitmap?) -> Unit,
+) {
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FIT_CENTER
@@ -109,12 +139,18 @@ private fun Camera(context: Context, owner: LifecycleOwner, onRead: (ScanInfo, B
         }
     }
     val report by rememberUpdatedState(onRead)
+    val reportCode by rememberUpdatedState(onCode)
 
     DisposableEffect(owner) {
         val main = ContextCompat.getMainExecutor(context)
         val worker = Executors.newSingleThreadExecutor()
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val reader = FrameReader()
+        val barcodes = BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_EAN_13)
+                .build()
+        )
         var provider: ProcessCameraProvider? = null
         var disposed = false
 
@@ -125,7 +161,7 @@ private fun Camera(context: Context, owner: LifecycleOwner, onRead: (ScanInfo, B
                 provider = cameras
                 val resolution = ResolutionSelector.Builder()
                     .setResolutionStrategy(
-                        ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                        ResolutionStrategy(Size(1600, 1200), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
                     ).build()
                 val preview = Preview.Builder().setResolutionSelector(resolution).build()
                 preview.setSurfaceProvider(previewView.surfaceProvider)
@@ -135,20 +171,32 @@ private fun Camera(context: Context, owner: LifecycleOwner, onRead: (ScanInfo, B
                     .build()
                 analysis.setAnalyzer(worker) { proxy: ImageProxy ->
                     val frame = upright(proxy)
-                    recognizer.process(InputImage.fromBitmap(frame, 0))
-                        .addOnSuccessListener(main) { text ->
-                            if (!disposed) {
-                                val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
-                                    l.boundingBox?.let { b ->
-                                        TextLine(l.text, b.left, b.top, b.right, b.bottom, l.angle, l.confidence)
+                    val image = InputImage.fromBitmap(frame, 0)
+                    barcodes.process(image)
+                        .addOnSuccessListener(main) { found ->
+                            if (!disposed) found.firstNotNullOfOrNull { b -> b.rawValue?.let(Karekod::parse) }
+                                ?.let { reportCode(it) }
+                        }
+                        .addOnCompleteListener(main) {
+                            if (disposed) {
+                                proxy.close()
+                                return@addOnCompleteListener
+                            }
+                            recognizer.process(image)
+                                .addOnSuccessListener(main) { text ->
+                                    if (!disposed) {
+                                        val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
+                                            l.boundingBox?.let { b ->
+                                                TextLine(l.text, b.left, b.top, b.right, b.bottom, l.angle, l.confidence)
+                                            }
+                                        }
+                                        val (info, picture) = reader.read(frame, lines)
+                                        report(info, picture)
                                     }
                                 }
-                                val (info, picture) = reader.read(frame, lines)
-                                report(info, picture)
-                            }
+                                // Kare kapatılmadan yenisi gelmez.
+                                .addOnCompleteListener(main) { proxy.close() }
                         }
-                        // Kare kapatılmadan yenisi gelmez.
-                        .addOnCompleteListener(main) { proxy.close() }
                 }
                 cameras.unbindAll()
                 cameras.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
@@ -159,6 +207,7 @@ private fun Camera(context: Context, owner: LifecycleOwner, onRead: (ScanInfo, B
             disposed = true
             provider?.unbindAll()
             recognizer.close()
+            barcodes.close()
             worker.shutdown()
         }
     }
