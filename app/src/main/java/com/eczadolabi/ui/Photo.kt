@@ -1,6 +1,7 @@
 package com.eczadolabi.ui
 
 import android.graphics.BitmapFactory
+import kotlin.math.abs
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
@@ -13,7 +14,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
@@ -48,11 +52,23 @@ fun PhotoViewer(name: String, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp)) {
             Box(
                 Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 5f)
-                        val limit = size.width * (scale - 1f) / 2f
-                        val moved = offset + pan
-                        offset = Offset(moved.x.coerceIn(-limit, limit), moved.y.coerceIn(-limit, limit))
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        var swiped = 0f
+                        var pinched = false
+                        do {
+                            val event = awaitPointerEvent()
+                            val zoom = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            if (event.changes.size > 1) pinched = true
+                            scale = (scale * zoom).coerceIn(1f, 5f)
+                            val limit = size.width * (scale - 1f) / 2f
+                            val moved = offset + pan
+                            offset = Offset(moved.x.coerceIn(-limit, limit), moved.y.coerceIn(-limit, limit))
+                            // Yakınlaştırılmamışken aşağı ya da yukarı kaydırınca kapanır.
+                            if (scale == 1f && !pinched) swiped += pan.y
+                        } while (event.changes.any { it.pressed })
+                        if (abs(swiped) > 100.dp.toPx()) onClose()
                     }
                 },
                 contentAlignment = Alignment.Center,

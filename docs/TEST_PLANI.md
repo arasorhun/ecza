@@ -94,3 +94,9 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 2. Yazı tipi: Türkçe harfler düzgün mü, taşan yer var mı?
 3. Detayda "Prospektüsü göster" kaydırmadan görünüyor mu?
 4. Flaster: türü "Malzeme" yapınca prospektüs düğmesi ve ilaç sayısı; yeni okutunca tür kendiliğinden geliyor mu?
+
+## 0.8.3
+1. Kamera ekranında görüntü hep duruyor mu (karekod dahil)?
+2. "Resmi ben çekeyim": çerçeve, "Çek", kırpma sonucu.
+3. Büyütülen resimde aşağı/yukarı kaydırınca kapanıyor mu?
+4. Yazı tipi (Inter).

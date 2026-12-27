@@ -8,6 +8,11 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.activity.compose.BackHandler
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -82,7 +87,10 @@ fun ScanScreen(
     var code by remember { mutableStateOf<BoxCode?>(null) }
     // Otomatik resmi beğenmeyen kendisi çeker; onayladığı resim otomatiğin yerine geçer.
     var own by remember { mutableStateOf<Bitmap?>(null) }
-    var shot by remember { mutableStateOf<Bitmap?>(null) }
+    // Çekilen: (bütün, kırpılmış)
+    var shot by remember { mutableStateOf<Pair<Bitmap, Bitmap>?>(null) }
+    var framing by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     var shoot by remember { mutableStateOf<(() -> Unit)?>(null) }
     var shooting by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf("") }
@@ -90,12 +98,29 @@ fun ScanScreen(
     // Barkod okunamayınca addan bulunanlardan kullanıcının seçtiği.
     var picked by remember { mutableStateOf<Drug?>(null) }
 
+    // Kamera her zaman görünür: yüksekliği sabit, alttaki bilgiler kayar. Deklanşör modunda ekranı kaplar.
+    val cameraHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).dp
+    BackHandler(framing) { framing = false }
+
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Kutuyu kameraya tutun", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("Önce karekodu, sonra adın yazdığı yüzü gösterin. Karekod küçükse 2x'e basıp kutuyu biraz uzaktan tutun; netlemek için görüntüye dokunun.")
-        Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
+        Text(
+            if (framing) "Kutuyu çerçeveye oturtun" else "Karekodu, sonra ilacın adını gösterin",
+            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+        )
+        Box(
+            (if (framing) Modifier.weight(1f) else Modifier.height(cameraHeight)).fillMaxWidth().clip(MaterialTheme.shapes.large),
+            contentAlignment = Alignment.Center,
+        ) {
             if (granted) {
-                Camera(context, owner, isListed, target, onReady = { shoot = it }, onShot = { shooting = false; shot = it }, onCode = { found ->
+                Camera(context, owner, isListed, target, onReady = { shoot = it }, onShot = { taken ->
+                    if (taken == null) {
+                        shooting = false
+                        failed = true
+                    } else trimToBox(taken) { trimmed ->
+                        shooting = false
+                        shot = taken to trimmed
+                    }
+                }, onCode = { found ->
                     // Son kullanma tarihi olan karekod, düz barkoda tercih edilir.
                     if (code == null || (code?.expiry.isNullOrEmpty() && found.expiry.isNotEmpty())) code = found
                     if (drug == null) drug = lookup(found.barcode)
@@ -103,9 +128,35 @@ fun ScanScreen(
                     info = newInfo
                     picture = newPicture ?: picture
                 }
+                if (framing) androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    // Görüntü 3:4'tür; çekilen resim onun ortasındaki karedir.
+                    val side = minOf(size.width, size.height * 0.75f)
+                    drawRect(
+                        androidx.compose.ui.graphics.Color.White,
+                        topLeft = Offset((size.width - side) / 2 + 6, (size.height - side) / 2 + 6),
+                        size = androidx.compose.ui.geometry.Size(side - 12, side - 12),
+                        style = Stroke(width = 8f),
+                    )
+                }
             } else {
                 Button({ ask.launch(Manifest.permission.CAMERA) }) { Text("Kamera iznini ver") }
             }
+        }
+        if (framing) {
+            if (failed) Text("Resim çekilemedi, yeniden deneyin.", color = MaterialTheme.colorScheme.error)
+            Button(
+                {
+                    val take = shoot
+                    if (!shooting && take != null) {
+                        shooting = true
+                        failed = false
+                        take()
+                    }
+                },
+                Modifier.size(96.dp).align(Alignment.CenterHorizontally), shape = CircleShape,
+                contentPadding = PaddingValues(0.dp),
+            ) { Text(if (shooting) "…" else "Çek", style = MaterialTheme.typography.titleLarge) }
+            BigOutlinedButton("Vazgeç") { framing = false }
         }
         // Barkod listede bulunduysa bilgiler listeden gelir; kamera okuması yalnız eksikleri doldurur.
         val known = drug ?: picked
@@ -122,13 +173,7 @@ fun ScanScreen(
         val name = shown.name
         // Ad kesinleşince resim yalnız o adın göründüğü kareden alınır.
         SideEffect { target = if (known != null || fixedName.isNotEmpty()) name else "" }
-        if (granted) BigOutlinedButton(if (shooting) "Çekiliyor…" else "Resmi ben çekeyim") {
-            val take = shoot
-            if (!shooting && take != null) {
-                shooting = true
-                take()
-            }
-        }
+        if (!framing) Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 (own ?: picture)?.let {
@@ -155,7 +200,7 @@ fun ScanScreen(
             if (known == null && fixedName.isEmpty()) similar(info.name, info.strength) else emptyList()
         }
         if (known == null && fixedName.isEmpty() && (listed.isNotEmpty() || info.alternatives.isNotEmpty())) Column(
-            Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (listed.isNotEmpty()) Text("Bunlardan hangisi?")
             listed.forEach { option ->
@@ -169,27 +214,43 @@ fun ScanScreen(
             }
         }
         if (picked != null && drug == null) BigOutlinedButton("Listeden seçimi geri al") { picked = null }
-        Button(
+        if (granted) BigOutlinedButton("Resmi ben çekeyim") { failed = false; framing = true }
+        BigOutlinedButton("Kamerasız, elle yaz", onManual)
+        }
+        if (!framing) Button(
             onClick = { onDone(shown, own ?: picture) },
             modifier = Modifier.fillMaxWidth().height(60.dp),
             enabled = name.isNotEmpty() || shown.expiry.isNotEmpty(),
         ) { Text(if (info.stable || known != null) "Tamam, devam et" else "Devam et", style = MaterialTheme.typography.titleMedium) }
-        BigOutlinedButton("Kamerasız, elle yaz", onManual)
     }
 
-    shot?.let { taken ->
+    shot?.let { (whole, trimmed) ->
         AlertDialog(
             onDismissRequest = { shot = null },
             title = { Text("Resim nasıl?") },
-            text = { Image(taken.asImageBitmap(), "Çekilen resim", Modifier.fillMaxWidth().aspectRatio(1f)) },
+            text = { Image(trimmed.asImageBitmap(), "Çekilen resim", Modifier.fillMaxWidth().aspectRatio(1f)) },
             confirmButton = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BigButton("Bu resmi kullan") { own = taken; shot = null }
-                    BigOutlinedButton("Olmadı, yeniden çekeceğim") { shot = null }
+                    BigButton("Bu resmi kullan") { own = trimmed; shot = null; framing = false }
+                    if (trimmed !== whole) BigOutlinedButton("Kırpmadan kullan") { own = whole; shot = null; framing = false }
+                    BigOutlinedButton("Yeniden çek") { shot = null }
                 }
             },
         )
     }
+}
+
+/** Çekilen resimde yazıların dışında kalan el, masa vb. kesilir; yazı bulunamazsa resim olduğu gibi kalır. */
+private fun trimToBox(photo: Bitmap, done: (Bitmap) -> Unit) {
+    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    recognizer.process(InputImage.fromBitmap(photo, 0))
+        .addOnCompleteListener { task ->
+            val lines = if (!task.isSuccessful) emptyList() else task.result.textBlocks.flatMap { it.lines }.mapNotNull { l ->
+                l.boundingBox?.let { b -> TextLine(l.text, b.left, b.top, b.right, b.bottom, l.angle, l.confidence) }
+            }
+            done(if (lines.isEmpty()) photo else thumbnail(photo, lines, 0.08f))
+            recognizer.close()
+        }
 }
 
 @Composable
@@ -286,7 +347,7 @@ private fun Camera(
                 cameras.unbindAll()
                 val bound = cameras.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, still)
                 camera = bound
-                onReady {
+                val capture = {
                     still.takePicture(main, object : ImageCapture.OnImageCapturedCallback() {
                         override fun onCaptureSuccess(image: ImageProxy) {
                             val taken = runCatching { square(upright(image)) }.getOrNull()
@@ -298,6 +359,12 @@ private fun Camera(
                             if (!disposed) shotTaken(null)
                         }
                     })
+                }
+                // Deklanşöre basınca önce ortaya netlenir.
+                onReady {
+                    val middle = previewView.meteringPointFactory.createPoint(previewView.width / 2f, previewView.height / 2f)
+                    bound.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(middle).build())
+                        .addListener({ if (!disposed) capture() }, main)
                 }
                 previewView.setOnTouchListener { view, event ->
                     if (event.action == MotionEvent.ACTION_UP) {
@@ -391,26 +458,26 @@ private class FrameReader(isListed: (String) -> Boolean) {
         }
         return BoxText.sharpness(gray, sw, sh)
     }
+}
 
-    /** Yalnız yazılı alanı keser (kenardan tutan parmaklar dışarıda kalsın), beyaz kareye ortalar. */
-    private fun thumbnail(frame: Bitmap, lines: List<TextLine>): Bitmap {
-        val left = lines.minOf { it.left }
-        val right = lines.maxOf { it.right }
-        val top = lines.minOf { it.top }
-        val bottom = lines.maxOf { it.bottom }
-        val margin = (maxOf(right - left, bottom - top) * 0.04f).toInt()
-        val x = (left - margin).coerceIn(0, frame.width - 1)
-        val y = (top - margin).coerceIn(0, frame.height - 1)
-        val w = (right + margin).coerceAtMost(frame.width) - x
-        val h = (bottom + margin).coerceAtMost(frame.height) - y
-        // Yakınlaştırınca yazı okunsun diye karenin elverdiği kadar büyük saklanır.
-        val side = maxOf(w, h).coerceIn(400, 900)
-        val scale = side.toFloat() / maxOf(w, h, 1)
-        val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(square)
-        canvas.drawColor(Color.WHITE)
-        val target = RectF((side - w * scale) / 2, (side - h * scale) / 2, (side + w * scale) / 2, (side + h * scale) / 2)
-        canvas.drawBitmap(frame, Rect(x, y, x + w.coerceAtLeast(1), y + h.coerceAtLeast(1)), target, Paint(Paint.FILTER_BITMAP_FLAG))
-        return square
-    }
+/** Yalnız yazılı alanı keser (kenardan tutan parmaklar dışarıda kalsın), beyaz kareye ortalar. */
+private fun thumbnail(frame: Bitmap, lines: List<TextLine>, edge: Float = 0.04f): Bitmap {
+    val left = lines.minOf { it.left }
+    val right = lines.maxOf { it.right }
+    val top = lines.minOf { it.top }
+    val bottom = lines.maxOf { it.bottom }
+    val margin = (maxOf(right - left, bottom - top) * edge).toInt()
+    val x = (left - margin).coerceIn(0, frame.width - 1)
+    val y = (top - margin).coerceIn(0, frame.height - 1)
+    val w = (right + margin).coerceAtMost(frame.width) - x
+    val h = (bottom + margin).coerceAtMost(frame.height) - y
+    // Yakınlaştırınca yazı okunsun diye karenin elverdiği kadar büyük saklanır.
+    val side = maxOf(w, h).coerceIn(400, 900)
+    val scale = side.toFloat() / maxOf(w, h, 1)
+    val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(square)
+    canvas.drawColor(Color.WHITE)
+    val target = RectF((side - w * scale) / 2, (side - h * scale) / 2, (side + w * scale) / 2, (side + h * scale) / 2)
+    canvas.drawBitmap(frame, Rect(x, y, x + w.coerceAtLeast(1), y + h.coerceAtLeast(1)), target, Paint(Paint.FILTER_BITMAP_FLAG))
+    return square
 }
