@@ -120,8 +120,10 @@ fun Home(
                     PillMark(Modifier.size(64.dp))
                     Spacer(Modifier.width(24.dp))
                     Column {
-                        Text("${all.size}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+                        Text("${all.count { it.medicine.form != BoxText.SUPPLY }}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
                         Text("kayıtlı ilaç çeşidi", style = MaterialTheme.typography.titleMedium)
+                        val supplies = all.count { it.medicine.form == BoxText.SUPPLY }
+                        if (supplies > 0) Text("+ $supplies malzeme")
                     }
                 }
             }

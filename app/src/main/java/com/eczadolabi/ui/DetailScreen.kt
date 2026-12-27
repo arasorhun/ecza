@@ -88,40 +88,26 @@ fun DetailScreen(
             IconButton(onBack, Modifier.padding(8.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri", tint = Color.White)
             }
-            val picture = Modifier.padding(top = 40.dp, bottom = 24.dp).size(220.dp)
+            val picture = Modifier.padding(top = 40.dp, bottom = 36.dp).size(200.dp)
                 .align(Alignment.Center).clip(MaterialTheme.shapes.large)
             if (medicine.photo.isNotEmpty()) Photo(medicine.photo, picture.clickable { zoomed = true })
             else Box(picture, contentAlignment = Alignment.Center) { PillMark(Modifier.size(140.dp)) }
+            if (medicine.photo.isNotEmpty()) Text(
+                "Büyütmek için resme dokunun", Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), color = Color.White,
+            )
         }
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onEdit, Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.Filled.Edit, null)
-                Spacer(Modifier.width(8.dp))
-                Text("İlaç bilgilerini düzenle")
-            }
             Column {
                 Text(medicine.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 if (medicine.ingredient.isNotEmpty()) Text(
                     medicine.ingredient, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (medicine.photo.isNotEmpty()) Text(
-                "Büyütmek için resme dokunun.", color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Info(Icons.Filled.Info, "Formu", listOf(medicine.form, medicine.strength).filter { it.isNotEmpty() }.joinToString(" · "))
-            Info(Icons.Filled.Home, "Üretici", medicine.manufacturer)
-            Info(Icons.AutoMirrored.Filled.List, "Barkod", barcode)
-            Info(Icons.Filled.DateRange, "SKT", nearest)
-            Info(Icons.Filled.CheckCircle, "Stok", "${item.boxes.size} kutu")
-
-            Button(
+            // Flaster gibi malzemelerin prospektüsü yoktur.
+            if (medicine.form != BoxText.SUPPLY) Button(
                 { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
                 Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
             ) { Text("Prospektüsü göster", style = MaterialTheme.typography.titleMedium) }
-            FilledTonalButton(
-                { notice = ""; choosing = true }, Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
-            ) { Text("+ Kutu ekle", style = MaterialTheme.typography.titleMedium) }
-            if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.primary)
 
             Text("Kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (item.boxes.isNotEmpty()) Text(
@@ -129,11 +115,31 @@ fun DetailScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             item.boxes.forEachIndexed { index, box -> BoxRow(index, box) { editing = box.id } }
+            FilledTonalButton(
+                { notice = ""; choosing = true }, Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
+            ) { Text("+ Kutu ekle", style = MaterialTheme.typography.titleMedium) }
+            if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.primary)
             if (medicine.note.isNotEmpty()) {
                 Text("Not", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Text(medicine.note, Modifier.padding(16.dp))
                 }
+            }
+
+            Text("Bilgiler", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Info(Icons.Filled.Info, "Formu", listOf(medicine.form, medicine.strength).filter { it.isNotEmpty() }.joinToString(" · "))
+                    Info(Icons.Filled.Home, "Üretici", medicine.manufacturer)
+                    Info(Icons.AutoMirrored.Filled.List, "Barkod", barcode)
+                    Info(Icons.Filled.DateRange, "SKT", nearest)
+                    Info(Icons.Filled.CheckCircle, "Stok", "${item.boxes.size} kutu")
+                }
+            }
+            OutlinedButton(onEdit, Modifier.fillMaxWidth().height(56.dp)) {
+                Icon(Icons.Filled.Edit, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Bilgileri düzenle")
             }
         }
     }

@@ -2,6 +2,7 @@
 
 package com.eczadolabi.scan
 
+import com.eczadolabi.ui.BigButton
 import com.eczadolabi.ui.BigOutlinedButton
 import android.Manifest
 import android.content.Context
@@ -22,6 +23,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -77,8 +80,11 @@ fun ScanScreen(
     var picture by remember { mutableStateOf<Bitmap?>(null) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var code by remember { mutableStateOf<BoxCode?>(null) }
-    // Artınca saklanan resim bırakılır ve yenisi çekilir.
-    var retake by remember { mutableStateOf(0) }
+    // Otomatik resmi beğenmeyen kendisi çeker; onayladığı resim otomatiğin yerine geçer.
+    var own by remember { mutableStateOf<Bitmap?>(null) }
+    var shot by remember { mutableStateOf<Bitmap?>(null) }
+    var shoot by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var shooting by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf("") }
     var drug by remember { mutableStateOf<Drug?>(null) }
     // Barkod okunamayınca addan bulunanlardan kullanıcının seçtiği.
@@ -89,7 +95,7 @@ fun ScanScreen(
         Text("Önce karekodu, sonra adın yazdığı yüzü gösterin. Karekod küçükse 2x'e basıp kutuyu biraz uzaktan tutun; netlemek için görüntüye dokunun.")
         Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
             if (granted) {
-                Camera(context, owner, isListed, target, retake, onCode = { found ->
+                Camera(context, owner, isListed, target, onReady = { shoot = it }, onShot = { shooting = false; shot = it }, onCode = { found ->
                     // Son kullanma tarihi olan karekod, düz barkoda tercih edilir.
                     if (code == null || (code?.expiry.isNullOrEmpty() && found.expiry.isNotEmpty())) code = found
                     if (drug == null) drug = lookup(found.barcode)
@@ -106,7 +112,7 @@ fun ScanScreen(
         val shown = info.copy(
             name = known?.shortName ?: fixedName.ifEmpty { chosen ?: info.name },
             strength = known?.let { BoxText.strength(listOf(it.name)).ifEmpty { info.strength } } ?: info.strength,
-            form = known?.let { BoxText.form(listOf(it.name)).ifEmpty { info.form } } ?: info.form,
+            form = known?.let { BoxText.form(listOf(it.name)).ifEmpty { info.form.takeIf { f -> f != BoxText.SUPPLY }.orEmpty() } } ?: info.form,
             ingredient = known?.realIngredient?.ifEmpty { null } ?: info.ingredient,
             manufacturer = known?.company.orEmpty(),
             expiry = code?.expiry?.ifEmpty { null } ?: info.expiry,
@@ -116,10 +122,16 @@ fun ScanScreen(
         val name = shown.name
         // Ad kesinleşince resim yalnız o adın göründüğü kareden alınır.
         SideEffect { target = if (known != null || fixedName.isNotEmpty()) name else "" }
-        if (picture != null) BigOutlinedButton("Resmi yeniden çek") { picture = null; retake++ }
+        if (granted) BigOutlinedButton(if (shooting) "Çekiliyor…" else "Resmi ben çekeyim") {
+            val take = shoot
+            if (!shooting && take != null) {
+                shooting = true
+                take()
+            }
+        }
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                picture?.let {
+                (own ?: picture)?.let {
                     Image(it.asImageBitmap(), "Kutu resmi", Modifier.size(72.dp).clip(MaterialTheme.shapes.medium))
                     Spacer(Modifier.width(12.dp))
                 }
@@ -158,11 +170,25 @@ fun ScanScreen(
         }
         if (picked != null && drug == null) BigOutlinedButton("Listeden seçimi geri al") { picked = null }
         Button(
-            onClick = { onDone(shown, picture) },
+            onClick = { onDone(shown, own ?: picture) },
             modifier = Modifier.fillMaxWidth().height(60.dp),
             enabled = name.isNotEmpty() || shown.expiry.isNotEmpty(),
         ) { Text(if (info.stable || known != null) "Tamam, devam et" else "Devam et", style = MaterialTheme.typography.titleMedium) }
         BigOutlinedButton("Kamerasız, elle yaz", onManual)
+    }
+
+    shot?.let { taken ->
+        AlertDialog(
+            onDismissRequest = { shot = null },
+            title = { Text("Resim nasıl?") },
+            text = { Image(taken.asImageBitmap(), "Çekilen resim", Modifier.fillMaxWidth().aspectRatio(1f)) },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigButton("Bu resmi kullan") { own = taken; shot = null }
+                    BigOutlinedButton("Olmadı, yeniden çekeceğim") { shot = null }
+                }
+            },
+        )
     }
 }
 
@@ -172,7 +198,8 @@ private fun Camera(
     owner: LifecycleOwner,
     isListed: (String) -> Boolean,
     target: String,
-    retake: Int,
+    onReady: (() -> Unit) -> Unit,
+    onShot: (Bitmap?) -> Unit,
     onCode: (BoxCode) -> Unit,
     onRead: (ScanInfo, Bitmap?) -> Unit,
 ) {
@@ -186,7 +213,7 @@ private fun Camera(
     var zoom by remember { mutableStateOf(1f) }
     val report by rememberUpdatedState(onRead)
     val wantedName by rememberUpdatedState(target)
-    val retakes by rememberUpdatedState(retake)
+    val shotTaken by rememberUpdatedState(onShot)
     val reportCode by rememberUpdatedState(onCode)
 
     DisposableEffect(owner) {
@@ -241,7 +268,7 @@ private fun Camera(
                                                 TextLine(l.text, b.left, b.top, b.right, b.bottom, l.angle, l.confidence, skew)
                                             }
                                         }
-                                        val (info, picture) = reader.read(frame, lines, wantedName, retakes)
+                                        val (info, picture) = reader.read(frame, lines, wantedName)
                                         report(info, picture)
                                     }
                                 }
@@ -249,9 +276,29 @@ private fun Camera(
                                 .addOnCompleteListener(main) { proxy.close() }
                         }
                 }
+                val still = ImageCapture.Builder()
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                    .setResolutionSelector(
+                        ResolutionSelector.Builder().setResolutionStrategy(
+                            ResolutionStrategy(Size(2560, 1920), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                        ).build()
+                    ).build()
                 cameras.unbindAll()
-                val bound = cameras.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                val bound = cameras.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, still)
                 camera = bound
+                onReady {
+                    still.takePicture(main, object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            val taken = runCatching { square(upright(image)) }.getOrNull()
+                            image.close()
+                            if (!disposed) shotTaken(taken)
+                        }
+
+                        override fun onError(exception: ImageCaptureException) {
+                            if (!disposed) shotTaken(null)
+                        }
+                    })
+                }
                 previewView.setOnTouchListener { view, event ->
                     if (event.action == MotionEvent.ACTION_UP) {
                         val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
@@ -295,20 +342,21 @@ private fun upright(proxy: ImageProxy): Bitmap {
     return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
 }
 
+/** Çekilen fotoğrafın ortasındaki kare. */
+private fun square(photo: Bitmap): Bitmap {
+    val side = minOf(photo.width, photo.height)
+    val crop = Bitmap.createBitmap(photo, (photo.width - side) / 2, (photo.height - side) / 2, side, side)
+    return Bitmap.createScaledBitmap(crop, minOf(side, 1200), minOf(side, 1200), true)
+}
+
 /** Her ad için o adın en iyi göründüğü karenin küçük resmini tutar. */
 private class FrameReader(isListed: (String) -> Boolean) {
     private val session = ScanSession(isListed)
 
     private var current: Bitmap? = null
     private var score = 0f
-    private var generation = 0
 
-    fun read(frame: Bitmap, lines: List<TextLine>, target: String, retake: Int): Pair<ScanInfo, Bitmap?> {
-        if (retake != generation) {
-            generation = retake
-            current = null
-            score = 0f
-        }
+    fun read(frame: Bitmap, lines: List<TextLine>, target: String): Pair<ScanInfo, Bitmap?> {
         session.add(lines, frame.width, frame.height) { sharpnessOf(frame, it) }
         val info = session.info()
         // Resim, ilacın adının (biliniyorsa o adın) en iyi göründüğü yüzden alınır; etiketli kareler sayılmaz.

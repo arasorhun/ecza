@@ -131,8 +131,14 @@ object BoxText {
 
     fun strength(lines: List<String>): String = lines.firstNotNullOfOrNull { STRENGTH.find(it)?.value } ?: ""
 
+    /** İlaç olmayan dolap malzemesi. */
+    const val SUPPLY = "Malzeme"
+    private val SUPPLIES = Regex("""(?<![a-z])(tibbi flaster|yara bandi|bandaj|sargi bezi|gazli bez|surgical tape|termometre|tibbi maske)""")
+
     fun form(lines: List<String>): String {
         val all = TurkishSearch.fold(lines.joinToString(" "))
+        // İlaçlı bantlarda doz ya da "transdermal" yazar; onlar malzeme sayılmaz.
+        if (SUPPLIES.containsMatchIn(all) && "transdermal" !in all && strength(lines).isEmpty()) return SUPPLY
         return listOf(
             "tablet" to "Tablet", "kapsul" to "Kapsül", "surup" to "Şurup", "damla" to "Damla",
             "krem" to "Krem", "sprey" to "Sprey",

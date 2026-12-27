@@ -88,3 +88,9 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 5. "TİTCK sayfasında ara" uygulama içinde açılıyor mu, PDF'e dokununca görünüyor mu? Geri tuşu uygulamaya dönüyor mu?
 6. Büyük düğmeler ve yazılar: taşan, kesilen yer var mı?
 7. Not kutuların altında mı?
+
+## 0.8.2
+1. Kamerada "Resmi ben çekeyim": resim net mi, "Bu resmi kullan" sonrası kayıtta o mu görünüyor?
+2. Yazı tipi: Türkçe harfler düzgün mü, taşan yer var mı?
+3. Detayda "Prospektüsü göster" kaydırmadan görünüyor mu?
+4. Flaster: türü "Malzeme" yapınca prospektüs düğmesi ve ilaç sayısı; yeni okutunca tür kendiliğinden geliyor mu?

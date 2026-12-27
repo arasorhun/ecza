@@ -23,4 +23,10 @@ class PictureTest {
         val blurred = BoxText.pictureScore(straight, 1440, 1920, 120f)
         assertTrue(BoxText.betterPicture(BoxText.pictureScore(straight, 1440, 1920, 500f), blurred))
     }
+
+    @Test fun flasterMalzemeSayilir() {
+        assertEquals(BoxText.SUPPLY, BoxText.form(listOf("ESNEK TIBBİ FLASTER", "SURGICAL TAPE", "5m x 5cm")))
+        assertNotEquals(BoxText.SUPPLY, BoxText.form(listOf("TRANSDERMAL", "TIBBİ FLASTER")))
+        assertEquals("Tablet", BoxText.form(listOf("PAROL 500 mg Tablet")))
+    }
 }

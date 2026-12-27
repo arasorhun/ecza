@@ -5,8 +5,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.eczadolabi.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/** Az görenler için tasarlanmış, sade yazı tipi (SIL OFL); telefonun yazı tipi ayarından etkilenmez. */
+private val Atkinson = FontFamily(
+    Font(R.font.atkinson_regular, FontWeight.Normal),
+    Font(R.font.atkinson_medium, FontWeight.Medium),
+    Font(R.font.atkinson_bold, FontWeight.Bold),
+)
 
 val Blue = Color(0xFF1E4E9C)
 val OffWhite = Color(0xFFF5F8FD)
@@ -49,11 +60,21 @@ fun EczaTheme(content: @Composable () -> Unit) {
         // Yaşlı gözler için yazılar standarttan bir boy büyük.
         typography = Typography().let {
             it.copy(
-                bodyLarge = it.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
-                bodyMedium = it.bodyMedium.copy(fontSize = 16.sp, lineHeight = 23.sp),
-                bodySmall = it.bodySmall.copy(fontSize = 15.sp, lineHeight = 21.sp),
-                labelLarge = it.labelLarge.copy(fontSize = 17.sp, lineHeight = 22.sp),
-                titleMedium = it.titleMedium.copy(fontSize = 19.sp, lineHeight = 26.sp),
+                displayLarge = it.displayLarge.copy(fontFamily = Atkinson),
+                displaySmall = it.displaySmall.copy(fontFamily = Atkinson),
+                headlineLarge = it.headlineLarge.copy(fontFamily = Atkinson),
+                displayMedium = it.displayMedium.copy(fontFamily = Atkinson),
+                headlineMedium = it.headlineMedium.copy(fontFamily = Atkinson),
+                headlineSmall = it.headlineSmall.copy(fontFamily = Atkinson),
+                titleLarge = it.titleLarge.copy(fontFamily = Atkinson),
+                titleSmall = it.titleSmall.copy(fontFamily = Atkinson),
+                labelMedium = it.labelMedium.copy(fontFamily = Atkinson),
+                labelSmall = it.labelSmall.copy(fontFamily = Atkinson),
+                bodyLarge = it.bodyLarge.copy(fontFamily = Atkinson, fontSize = 18.sp, lineHeight = 26.sp),
+                bodyMedium = it.bodyMedium.copy(fontFamily = Atkinson, fontSize = 16.sp, lineHeight = 23.sp),
+                bodySmall = it.bodySmall.copy(fontFamily = Atkinson, fontSize = 15.sp, lineHeight = 21.sp),
+                labelLarge = it.labelLarge.copy(fontFamily = Atkinson, fontSize = 17.sp, lineHeight = 22.sp),
+                titleMedium = it.titleMedium.copy(fontFamily = Atkinson, fontSize = 19.sp, lineHeight = 26.sp),
             )
         },
         content = content,
