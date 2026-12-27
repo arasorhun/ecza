@@ -108,3 +108,8 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 
 ## 0.8.5
 1. Kayıtlı ilaçta "Resmi ben çekeyim" ile çekip kaydedin: yeni (mavi kenarlı) resim kalıyor mu?
+
+## 0.8.6
+1. "Resmi ben çekeyim" (kutu masada): arka plan siliniyor mu? İlk denemede "silinemedi" derse internet açıkken yeniden.
+2. Kutu eldeyken: el de kalıyor mu?
+3. Liste ve detayda mavi zemin kalktı mı?

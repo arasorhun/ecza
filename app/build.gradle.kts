@@ -12,8 +12,8 @@ android {
         applicationId = "com.eczadolabi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.8.5"
+        versionCode = 15
+        versionName = "0.8.6"
     }
     // Sabit test anahtarı: yeni APK, veriler silinmeden eskisinin üzerine kurulur.
     // Yayın için KULLANILMAZ.
@@ -56,5 +56,6 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.mlkit.text)
     implementation(libs.mlkit.barcode)
+    implementation(libs.mlkit.segment)
     testImplementation(libs.junit)
 }

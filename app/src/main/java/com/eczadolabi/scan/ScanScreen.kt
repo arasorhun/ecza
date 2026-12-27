@@ -8,8 +8,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import androidx.compose.foundation.background
-import com.eczadolabi.ui.BrightBlue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
@@ -59,6 +57,8 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
+import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.Executors
@@ -92,6 +92,9 @@ fun ScanScreen(
     var shot by remember { mutableStateOf<Pair<Bitmap, Bitmap>?>(null) }
     var framing by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var uncut by remember { mutableStateOf(false) }
+    // Model telefonda yoksa indirme, ekran açılır açılmaz başlasın.
+    LaunchedEffect(Unit) { cutOut(Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)) {} }
     var shoot by remember { mutableStateOf<(() -> Unit)?>(null) }
     var shooting by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf("") }
@@ -117,9 +120,15 @@ fun ScanScreen(
                     if (taken == null) {
                         shooting = false
                         failed = true
-                    } else trimToBox(taken) { trimmed ->
-                        shooting = false
-                        shot = taken to trimmed
+                    } else cutOut(taken) { cut ->
+                        uncut = cut == null
+                        if (cut != null) {
+                            shooting = false
+                            shot = taken to cut
+                        } else trimToBox(taken) { trimmed ->
+                            shooting = false
+                            shot = taken to trimmed
+                        }
                     }
                 }, onCode = { found ->
                     // Son kullanma tarihi olan karekod, düz barkoda tercih edilir.
@@ -178,7 +187,7 @@ fun ScanScreen(
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 (own ?: picture)?.let {
-                    Image(it.asImageBitmap(), "Kutu resmi", Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).background(BrightBlue))
+                    Image(it.asImageBitmap(), "Kutu resmi", Modifier.size(72.dp).clip(MaterialTheme.shapes.medium))
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(Modifier.weight(1f)) {
@@ -229,7 +238,12 @@ fun ScanScreen(
         AlertDialog(
             onDismissRequest = { shot = null },
             title = { Text("Resim nasıl?") },
-            text = { Image(trimmed.asImageBitmap(), "Çekilen resim", Modifier.fillMaxWidth().aspectRatio(1f).background(BrightBlue)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Image(trimmed.asImageBitmap(), "Çekilen resim", Modifier.fillMaxWidth().aspectRatio(1f))
+                    if (uncut) Text("Arka plan silinemedi, düz kırpıldı. Model yeni iniyor olabilir; internet açıkken biraz sonra yeniden deneyin.")
+                }
+            },
             confirmButton = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BigButton("Bu resmi kullan") { own = trimmed; shot = null; framing = false }
@@ -239,6 +253,31 @@ fun ScanScreen(
             },
         )
     }
+}
+
+/** Arka planı siler, kalanı saydam bir karenin ortasına koyar. Olmazsa null verir. */
+private fun cutOut(photo: Bitmap, done: (Bitmap?) -> Unit) {
+    val segmenter = SubjectSegmentation.getClient(SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
+    segmenter.process(InputImage.fromBitmap(photo, 0))
+        .addOnCompleteListener { task ->
+            val cut = if (task.isSuccessful) task.result.foregroundBitmap else null
+            done(cut?.let { runCatching { centered(it) }.getOrNull() })
+            segmenter.close()
+        }
+}
+
+private fun centered(cut: Bitmap): Bitmap? {
+    val pixels = IntArray(cut.width * cut.height)
+    cut.getPixels(pixels, 0, cut.width, 0, 0, cut.width, cut.height)
+    val (left, top, right, bottom) = Cutout.bounds(pixels, cut.width, cut.height) ?: return null
+    val w = right - left
+    val h = bottom - top
+    val side = (maxOf(w, h) * 1.04f).toInt().coerceIn(400, 900)
+    val scale = side / (maxOf(w, h) * 1.04f)
+    val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val target = RectF((side - w * scale) / 2, (side - h * scale) / 2, (side + w * scale) / 2, (side + h * scale) / 2)
+    Canvas(square).drawBitmap(cut, Rect(left, top, right, bottom), target, Paint(Paint.FILTER_BITMAP_FLAG))
+    return square
 }
 
 /** Çekilen resimde yazıların dışında kalan el, masa vb. kesilir; yazı bulunamazsa resim olduğu gibi kalır. */

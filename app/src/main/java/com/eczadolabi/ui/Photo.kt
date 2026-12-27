@@ -33,7 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun Photo(name: String, modifier: Modifier, backdrop: Color = BrightBlue) {
+fun Photo(name: String, modifier: Modifier, backdrop: Color = Color.Transparent) {
     val context = LocalContext.current
     val image by produceState<ImageBitmap?>(null, name) {
         value = withContext(Dispatchers.IO) {

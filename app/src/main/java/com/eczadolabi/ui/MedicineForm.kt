@@ -151,7 +151,7 @@ fun MedicineForm(
         ) {
             val image = Modifier.size(120.dp).align(Alignment.CenterHorizontally).clip(MaterialTheme.shapes.medium)
             val saved = medicine?.photo.orEmpty()
-            if (picture != null && newPhoto) Image(picture.asImageBitmap(), "Kutu resmi", image.background(BrightBlue))
+            if (picture != null && newPhoto) Image(picture.asImageBitmap(), "Kutu resmi", image)
             else if (saved.isNotEmpty()) Photo(saved, image)
             if (picture != null && saved.isNotEmpty()) BigOutlinedButton(if (newPhoto) "Eski resim kalsın" else "Yeni çekilen resmi kullan") {
                 newPhoto = !newPhoto
