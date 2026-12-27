@@ -72,3 +72,10 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 3. İlaca dokununca detay açılıyor; "İlaç bilgilerini düzenle" resmin altında.
 4. Detayda "+ Kutu ekle": tarih seçerek ve kamerayla ekleniyor.
 5. Kutuya dokunup tarih değiştirme ve kutu silme çalışıyor; diğer telefona yansıyor.
+
+## 0.8
+1. Etiketi gösterince küçük resim değişmiyor; "Resmi yeniden çek" çalışıyor.
+2. Detayda "Prospektüsü göster": KT uygulama içinde açılıyor, A+ / A− çalışıyor; ikinci açılış internetsiz.
+3. Aramada "ağrı": dolaptaki ağrı kesiciler çıkıyor; "Elimde olmayanları da göster" parasetamol vb. gösteriyor.
+4. Ana sayfa, liste ve detay ekranları düzgün görünüyor (karanlık temada da).
+5. APK adı EczaDolabim-0.8-debug.apk.

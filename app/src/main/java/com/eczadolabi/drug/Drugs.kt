@@ -91,6 +91,41 @@ class DrugDb(val drugs: List<Drug>) {
         }
     }
 
+    private val byIngredient by lazy {
+        drugs.filter { it.atc.isNotEmpty() && it.ingredient.isNotEmpty() }.associate { TurkishSearch.fold(it.ingredient) to it.atc }
+    }
+    private val byBrand by lazy {
+        drugs.filter { it.atc.isNotEmpty() }.associate { TurkishSearch.fold(it.name).substringBefore(' ') to it.atc }
+    }
+
+    /** Dolaptaki bir ilacın grubu: barkoddan, yoksa addan ya da etken maddeden. */
+    fun atcOf(barcodes: List<String>, name: String, ingredient: String): String =
+        barcodes.firstNotNullOfOrNull { byBarcode(it)?.atc?.ifEmpty { null } }
+            ?: byBrand[TurkishSearch.fold(name).substringBefore(' ')]
+            ?: byIngredient[TurkishSearch.fold(ingredient)]
+            ?: ""
+
+    /**
+     * Dolapta olmayanlar: amaç, etken madde ya da ada uyan ürünler, etken maddeye göre toplanmış.
+     * Çok markalı (yaygın) etken maddeler önce gelir.
+     */
+    fun catalogue(query: String, limit: Int = 15): List<Pair<String, List<Drug>>> {
+        val q = TurkishSearch.fold(query.trim())
+        if (q.length < 3) return emptyList()
+        val codes = Purpose.codes(query)
+        return folded.asSequence()
+            .filter { (name, d) ->
+                !Purpose.restricted(d.atc) && d.ingredient.isNotEmpty() &&
+                    (Purpose.matches(d.atc, codes) || name.startsWith(q) || TurkishSearch.fold(d.ingredient).startsWith(q))
+            }
+            .map { it.second }
+            .groupBy { TurkishSearch.fold(it.ingredient) }
+            .values
+            .map { group -> group.first().ingredient to group.distinctBy { it.shortName }.sortedBy { it.shortName } }
+            .sortedByDescending { it.second.size }
+            .take(limit)
+    }
+
     fun write(out: OutputStream) {
         GZIPOutputStream(out).bufferedWriter().use { w ->
             drugs.forEach { w.appendLine(listOf(it.barcode, it.name, it.ingredient, it.atc, it.company).joinToString("\t")) }

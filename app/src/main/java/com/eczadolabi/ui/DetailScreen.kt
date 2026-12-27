@@ -2,7 +2,18 @@
 
 package com.eczadolabi.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.eczadolabi.data.BoxDraft
 import com.eczadolabi.data.Item
-import com.eczadolabi.data.db.Box
+import com.eczadolabi.data.db.Box as StoredBox
 import com.eczadolabi.drug.Drug
 import com.eczadolabi.scan.BoxText
 import com.eczadolabi.scan.ScanInfo
@@ -36,6 +47,7 @@ fun DetailScreen(
     onAddBox: (BoxDraft) -> Unit,
     onSetBox: (BoxDraft) -> Unit,
     onDeleteBox: (String) -> Unit,
+    onLeaflet: (String) -> Unit,
 ) {
     val medicine = item.medicine
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -59,36 +71,58 @@ fun DetailScreen(
         onScanUsed()
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
-        }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (medicine.photo.isNotEmpty()) Photo(
-                medicine.photo,
-                Modifier.size(220.dp).align(Alignment.CenterHorizontally).clip(MaterialTheme.shapes.large),
-            )
-            OutlinedButton(onEdit, Modifier.fillMaxWidth().height(52.dp)) { Text("İlaç bilgilerini düzenle") }
-            Text(medicine.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            val details = listOf(medicine.strength, medicine.form).filter { it.isNotEmpty() }.joinToString(" · ")
-            if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.titleMedium)
-            Info("Etken madde", medicine.ingredient)
-            Info("Üretici", medicine.manufacturer)
-            Info("Not", medicine.note)
+    val barcode = item.boxes.firstOrNull { it.barcode.isNotEmpty() }?.barcode.orEmpty()
+    val nearest = item.boxes.map { it.expiry }.filter { parseExpiry(it) != null }.minByOrNull { parseExpiry(it)!! }.orEmpty()
 
-            Text("Kutular (${item.boxes.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // Mavi başlıkta büyük kutu resmi.
+        Box(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
+                .background(Brush.verticalGradient(listOf(DeepBlue, BrightBlue)))
+        ) {
+            IconButton(onBack, Modifier.padding(8.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri", tint = Color.White)
+            }
+            val picture = Modifier.padding(top = 40.dp, bottom = 24.dp).size(220.dp)
+                .align(Alignment.Center).clip(MaterialTheme.shapes.large)
+            if (medicine.photo.isNotEmpty()) Photo(medicine.photo, picture)
+            else Box(picture, contentAlignment = Alignment.Center) { PillMark(Modifier.size(140.dp)) }
+        }
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onEdit, Modifier.fillMaxWidth().height(52.dp)) {
+                Icon(Icons.Filled.Edit, null)
+                Spacer(Modifier.width(8.dp))
+                Text("İlaç bilgilerini düzenle")
+            }
+            Column {
+                Text(medicine.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                if (medicine.ingredient.isNotEmpty()) Text(
+                    medicine.ingredient, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Info(Icons.Filled.Info, "Formu", listOf(medicine.form, medicine.strength).filter { it.isNotEmpty() }.joinToString(" · "))
+            Info(Icons.Filled.Home, "Üretici", medicine.manufacturer)
+            Info(Icons.AutoMirrored.Filled.List, "Barkod", barcode)
+            Info(Icons.Filled.DateRange, "SKT", nearest)
+            Info(Icons.Filled.CheckCircle, "Stok", "${item.boxes.size} kutu")
+            Info(Icons.Filled.Edit, "Not", medicine.note)
+
+            Button(
+                { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
+                Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
+            ) { Text("Prospektüsü göster", style = MaterialTheme.typography.titleMedium) }
+            FilledTonalButton(
+                { notice = ""; choosing = true }, Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
+            ) { Text("+ Kutu ekle", style = MaterialTheme.typography.titleMedium) }
+            if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.primary)
+
+            Text("Kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (item.boxes.isNotEmpty()) Text(
                 "Tarihini değiştirmek ya da silmek için kutuya dokunun.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             item.boxes.forEachIndexed { index, box -> BoxRow(index, box) { editing = box.id } }
-            if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.primary)
-            Button({ notice = ""; choosing = true }, Modifier.fillMaxWidth().height(60.dp)) {
-                Text("+ Kutu ekle", style = MaterialTheme.typography.titleMedium)
-            }
         }
     }
 
@@ -138,16 +172,18 @@ fun DetailScreen(
 }
 
 @Composable
-private fun Info(label: String, value: String) {
+private fun Info(icon: ImageVector, label: String, value: String) {
     if (value.isEmpty()) return
-    Column {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        Text(value)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Text(label, Modifier.width(96.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun BoxRow(index: Int, box: Box, onClick: () -> Unit) {
+private fun BoxRow(index: Int, box: StoredBox, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),

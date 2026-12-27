@@ -76,6 +76,9 @@ fun ScanScreen(
     var picture by remember { mutableStateOf<Bitmap?>(null) }
     var chosen by remember { mutableStateOf<String?>(null) }
     var code by remember { mutableStateOf<BoxCode?>(null) }
+    // Artınca saklanan resim bırakılır ve yenisi çekilir.
+    var retake by remember { mutableStateOf(0) }
+    var target by remember { mutableStateOf("") }
     var drug by remember { mutableStateOf<Drug?>(null) }
     // Barkod okunamayınca addan bulunanlardan kullanıcının seçtiği.
     var picked by remember { mutableStateOf<Drug?>(null) }
@@ -85,13 +88,13 @@ fun ScanScreen(
         Text("Önce karekodu, sonra adın yazdığı yüzü gösterin. Karekod küçükse 2x'e basıp kutuyu biraz uzaktan tutun; netlemek için görüntüye dokunun.")
         Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
             if (granted) {
-                Camera(context, owner, isListed, onCode = { found ->
+                Camera(context, owner, isListed, target, retake, onCode = { found ->
                     // Son kullanma tarihi olan karekod, düz barkoda tercih edilir.
                     if (code == null || (code?.expiry.isNullOrEmpty() && found.expiry.isNotEmpty())) code = found
                     if (drug == null) drug = lookup(found.barcode)
                 }) { newInfo, newPicture ->
                     info = newInfo
-                    if (newPicture != null) picture = newPicture
+                    picture = newPicture ?: picture
                 }
             } else {
                 Button({ ask.launch(Manifest.permission.CAMERA) }) { Text("Kamera iznini ver") }
@@ -110,6 +113,9 @@ fun ScanScreen(
             serial = code?.serial.orEmpty(),
         )
         val name = shown.name
+        // Ad kesinleşince resim yalnız o adın göründüğü kareden alınır.
+        SideEffect { target = if (known != null || fixedName.isNotEmpty()) name else "" }
+        if (picture != null) TextButton({ picture = null; retake++ }) { Text("Resmi yeniden çek") }
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 picture?.let {
@@ -166,6 +172,8 @@ private fun Camera(
     context: Context,
     owner: LifecycleOwner,
     isListed: (String) -> Boolean,
+    target: String,
+    retake: Int,
     onCode: (BoxCode) -> Unit,
     onRead: (ScanInfo, Bitmap?) -> Unit,
 ) {
@@ -178,6 +186,8 @@ private fun Camera(
     var camera by remember { mutableStateOf<androidx.camera.core.Camera?>(null) }
     var zoom by remember { mutableStateOf(1f) }
     val report by rememberUpdatedState(onRead)
+    val wantedName by rememberUpdatedState(target)
+    val retakes by rememberUpdatedState(retake)
     val reportCode by rememberUpdatedState(onCode)
 
     DisposableEffect(owner) {
@@ -229,7 +239,7 @@ private fun Camera(
                                                 TextLine(l.text, b.left, b.top, b.right, b.bottom, l.angle, l.confidence)
                                             }
                                         }
-                                        val (info, picture) = reader.read(frame, lines)
+                                        val (info, picture) = reader.read(frame, lines, wantedName, retakes)
                                         report(info, picture)
                                     }
                                 }
@@ -286,18 +296,32 @@ private fun upright(proxy: ImageProxy): Bitmap {
 /** Her ad için o adın en iyi göründüğü karenin küçük resmini tutar. */
 private class FrameReader(isListed: (String) -> Boolean) {
     private val session = ScanSession(isListed)
-    private val pictures = HashMap<String, Bitmap>()
 
-    fun read(frame: Bitmap, lines: List<TextLine>): Pair<ScanInfo, Bitmap?> {
-        val improved = session.add(lines, frame.width, frame.height) { sharpnessOf(frame, it) }
-        if (improved.isNotEmpty()) {
-            val thumbnail = thumbnail(frame, lines)
-            improved.forEach { pictures[it] = thumbnail }
+    private var current: Bitmap? = null
+    private var score = 0f
+    private var generation = 0
+
+    fun read(frame: Bitmap, lines: List<TextLine>, target: String, retake: Int): Pair<ScanInfo, Bitmap?> {
+        if (retake != generation) {
+            generation = retake
+            current = null
+            score = 0f
         }
-        val best = session.bestKeys()
-        pictures.keys.retainAll(best.toSet())
+        session.add(lines, frame.width, frame.height) { sharpnessOf(frame, it) }
         val info = session.info()
-        return info to pictures[BoxText.key(info.name)]
+        // Resim, ilacın adının (biliniyorsa o adın) en iyi göründüğü yüzden alınır; etiketli kareler sayılmaz.
+        val wanted = BoxText.key(target.ifEmpty { info.name }.substringBefore(' '))
+        if (wanted.length >= 3 && !BoxText.isLabel(lines.map { it.text })) {
+            val line = lines.filter { wanted in BoxText.key(it.text) }.maxByOrNull { it.bottom - it.top }
+            if (line != null) {
+                val value = BoxText.score(line, frame.width, frame.height, sharpnessOf(frame, line))
+                if (value > score) {
+                    score = value
+                    current = thumbnail(frame, lines)
+                }
+            }
+        }
+        return info to current
     }
 
     private fun sharpnessOf(frame: Bitmap, line: TextLine): Float {

@@ -2,7 +2,24 @@
 
 package com.eczadolabi.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.eczadolabi.drug.Purpose
+import com.eczadolabi.scan.BoxText
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,8 +51,9 @@ import java.time.LocalDate
 
 enum class Filter(val label: String) { ALL("Tümü"), SOON("Yaklaşan"), PAST("Geçmiş") }
 
-private val Orange = Color(0xFFB45309)
-private val Green = Color(0xFF2E7D4F)
+private val Orange = Color(0xFFD97706)
+private val Green = Color(0xFF22A45D)
+private val Red = Color(0xFFD92D3A)
 
 fun syncText(sync: SyncStatus): String {
     if (sync.lastTime == 0L) return "Henüz eşitlenmedi"
@@ -69,36 +87,53 @@ fun Home(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Text("Merhaba, ${me.name}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(me.cabinetName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            TextButton(onFamily, contentPadding = PaddingValues(0.dp)) {
-                Text(if (me.key.isEmpty()) "Eşitleme kapalı: aileyi yeniden bağlayın" else syncText(sync))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Merhaba, ${me.name}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        me.cabinetName, style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                FilledTonalIconButton(onFamily) { Icon(Icons.Filled.Person, "Aile ve ayarlar") }
             }
+            Text(
+                if (me.key.isEmpty()) "Eşitleme kapalı: aileyi yeniden bağlayın" else syncText(sync),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+            )
             if (drugStatus.broken.isNotEmpty()) BrokenNotice(drugStatus)
         }
         item {
             Card(
                 onClick = { onList(Filter.ALL) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Blue, contentColor = Color.White),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = DeepBlue, contentColor = Color.White),
             ) {
-                Column(Modifier.padding(24.dp)) {
-                    Text("${all.size}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
-                    Text("kayıtlı ilaç", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(BrightBlue, DeepBlue))).padding(24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PillMark(Modifier.size(64.dp))
+                    Spacer(Modifier.width(24.dp))
+                    Column {
+                        Text("${all.size}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
+                        Text("kayıtlı ilaç çeşidi", style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Count(soon, "Yaklaşan (30 gün)", Color(0xFFFFEDD5), Color(0xFF8A3B06), Modifier.weight(1f)) { onList(Filter.SOON) }
-                Count(past, "Tarihi geçmiş", Color(0xFFFCE1E4), Color(0xFF9B1C2E), Modifier.weight(1f)) { onList(Filter.PAST) }
+                Count(soon, "Yaklaşan (30 gün)", Icons.Filled.DateRange, Orange, Color(0xFFFFF0DC), Modifier.weight(1f)) { onList(Filter.SOON) }
+                Count(past, "Tarihi geçmiş", Icons.Filled.Warning, Red, Color(0xFFFDE5E8), Modifier.weight(1f)) { onList(Filter.PAST) }
             }
         }
         item {
-            Button(onAdd, Modifier.fillMaxWidth().height(60.dp)) {
+            Button(onAdd, Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium) {
                 Icon(Icons.Filled.Add, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Yeni ilaç ekle", style = MaterialTheme.typography.titleMedium)
@@ -113,10 +148,31 @@ fun Home(
     }
 }
 
+/** İki renkli hap işareti. */
 @Composable
-private fun Count(count: Int, label: String, background: Color, content: Color, modifier: Modifier, onClick: () -> Unit) {
-    Card(onClick, modifier, colors = CardDefaults.cardColors(containerColor = background, contentColor = content)) {
-        Column(Modifier.padding(16.dp)) {
+fun PillMark(modifier: Modifier, first: Color = Color.White, second: Color = Color(0xFFA9CBFF)) {
+    Canvas(modifier) {
+        val w = size.width * 0.42f
+        val h = size.height * 0.96f
+        val left = (size.width - w) / 2
+        val top = (size.height - h) / 2
+        rotate(45f) {
+            val round = CornerRadius(w / 2)
+            drawRoundRect(second, Offset(left, top), Size(w, h), round)
+            clipRect(0f, 0f, size.width, size.height / 2) { drawRoundRect(first, Offset(left, top), Size(w, h), round) }
+        }
+    }
+}
+
+@Composable
+private fun Count(
+    count: Int, label: String, icon: ImageVector, accent: Color, background: Color, modifier: Modifier, onClick: () -> Unit,
+) {
+    Card(onClick, modifier, colors = CardDefaults.cardColors(containerColor = background, contentColor = Color(0xFF17202E))) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(40.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color.White)
+            }
             Text("$count", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(label, maxLines = 2, minLines = 2)
         }
@@ -131,41 +187,101 @@ fun MedicineList(
     onQuery: (String) -> Unit,
     onFilter: (Filter) -> Unit,
     onOpen: (String) -> Unit,
+    onLeaflet: (String) -> Unit,
 ) {
-    val filtered = items.orEmpty().filter {
+    val context = LocalContext.current
+    val drugs = remember { DrugRepository.get(context) }
+    val all = items.orEmpty()
+    val codes = remember(query) { Purpose.codes(query) }
+    // "ağrı" gibi bir amaç yazıldıysa dolaptaki ilaçların grubuna da bakılır.
+    val groups = remember(all, codes) {
+        if (codes.isEmpty()) emptySet() else all.filter { item ->
+            val m = item.medicine
+            Purpose.matches(drugs.db.atcOf(item.boxes.map { it.barcode }, m.name, m.ingredient), codes)
+        }.map { it.medicine.id }.toSet()
+    }
+    val filtered = all.filter {
         when (filter) {
             Filter.ALL -> true
             Filter.SOON -> it.has(ExpiryState.SOON)
             Filter.PAST -> it.has(ExpiryState.PAST)
         }
     }
-    val shown = TurkishSearch.filterSorted(filtered, query, { it.medicine.name }, { it.medicine.ingredient })
+    val byText = TurkishSearch.filterSorted(filtered, query, { it.medicine.name }, { it.medicine.ingredient })
+    val shown = byText + filtered.filter { it.medicine.id in groups && it !in byText }
+    var others by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf("") }
+    val catalogue = remember(query, others) { if (others) drugs.db.catalogue(query) else emptyList() }
+    val owned = all.map { BoxText.key(it.medicine.name) }.toSet()
+
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { Text("İlaçlarım", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
         item {
             OutlinedTextField(
                 query, onQuery, Modifier.fillMaxWidth(),
-                placeholder = { Text("İlaç veya etken madde ara") },
+                placeholder = { Text("İlaç, etken madde ya da “ağrı”") },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(Icons.Filled.Close, "Temizle") }
                 },
-                singleLine = true,
+                singleLine = true, shape = MaterialTheme.shapes.medium,
             )
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Filter.entries.forEach {
-                    FilterChip(selected = filter == it, onClick = { onFilter(it) }, label = { Text(it.label) })
+            TabRow(selectedTabIndex = filter.ordinal, containerColor = Color.Transparent) {
+                Filter.entries.forEach { f ->
+                    val count = when (f) {
+                        Filter.ALL -> all.size
+                        Filter.SOON -> all.count { it.has(ExpiryState.SOON) }
+                        Filter.PAST -> all.count { it.has(ExpiryState.PAST) }
+                    }
+                    Tab(selected = filter == f, onClick = { onFilter(f) }, text = { Text("${f.label} ($count)", maxLines = 1) })
                 }
             }
         }
-        if (items != null && shown.isEmpty()) item { Empty("Gösterilecek ilaç yok.") }
+        if (items != null && shown.isEmpty()) item { Empty("Dolapta eşleşen ilaç yok.") }
         items(shown, key = { it.medicine.id }) { MedicineCard(it) { onOpen(it.medicine.id) } }
+        if (query.length >= 3) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Elimde olmayanları da göster", Modifier.weight(1f))
+                    Switch(others, { others = it })
+                }
+            }
+            if (others) item {
+                Text(
+                    if (catalogue.isEmpty()) "Listede eşleşen ilaç yok."
+                    else "Bu bir öneri değildir. Aynı gruptaki ilaçlar birbirinin yerine kullanılmaz; " +
+                        "kullanmadan önce hekiminize ya da eczacınıza danışın. Güçlü ağrı kesiciler listelenmez.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            items(catalogue, key = { "k:" + it.first }) { (ingredient, products) ->
+                Card(
+                    onClick = { open = if (open == ingredient) "" else ingredient },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(ingredient.replaceFirstChar { it.titlecase(java.util.Locale("tr", "TR")) }, fontWeight = FontWeight.Bold)
+                        if (open != ingredient) Text(
+                            "${products.size} ürün · ${products.take(3).joinToString { it.name.substringBefore(' ') }}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        else products.take(40).forEach { drug ->
+                            val mine = BoxText.key(drug.shortName) in owned
+                            TextButton({ onLeaflet(drug.shortName) }) {
+                                Text(drug.shortName + if (mine) " (dolapta)" else "")
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -184,36 +300,33 @@ private fun MedicineCard(item: Item, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val picture = Modifier.size(84.dp).clip(MaterialTheme.shapes.medium)
+            val picture = Modifier.size(80.dp).clip(MaterialTheme.shapes.medium)
             if (medicine.photo.isNotEmpty()) Photo(medicine.photo, picture)
             else Box(picture.background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Text(
-                    medicine.name.take(1).uppercase(java.util.Locale("tr", "TR")),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+                PillMark(Modifier.size(44.dp), MaterialTheme.colorScheme.primary, BrightBlue)
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
+            val expiry = item.nearest
+            // Renk tek başına anlam taşımasın: yanında her zaman yazı var.
+            val (text, color) = when (expiryState(expiry, LocalDate.now())) {
+                ExpiryState.PAST -> "Tarihi geçmiş: $expiry" to Red
+                ExpiryState.SOON -> "Yaklaşıyor: $expiry" to Orange
+                ExpiryState.OK -> "SKT: $expiry" to Green
+                ExpiryState.NONE -> "SKT girilmemiş" to Color(0xFF8A93A3)
+            }
             Column(Modifier.weight(1f)) {
                 Text(
-                    medicine.name, style = MaterialTheme.typography.titleLarge,
+                    medicine.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                val details = listOf(medicine.strength, medicine.form).filter { it.isNotEmpty() }.joinToString(" · ")
-                if (details.isNotEmpty()) Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Renk tek başına anlam taşımasın: yanında her zaman yazı var.
-                val expiry = item.nearest
-                val (text, color) = when (expiryState(expiry, LocalDate.now())) {
-                    ExpiryState.PAST -> "● Tarihi geçmiş $expiry" to MaterialTheme.colorScheme.error
-                    ExpiryState.SOON -> "● Yaklaşıyor $expiry" to Orange
-                    ExpiryState.OK -> "● SKT $expiry" to Green
-                    ExpiryState.NONE -> "SKT girilmemiş" to MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Text(text, color = color)
-                if (item.boxes.size != 1) Text("${item.boxes.size} kutu", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val details = listOf(medicine.form, "${item.boxes.size} kutu").filter { it.isNotEmpty() }.joinToString(" · ")
+                Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text, color = if (color == Green) MaterialTheme.colorScheme.onSurfaceVariant else color)
             }
+            Box(Modifier.size(12.dp).background(color, CircleShape))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

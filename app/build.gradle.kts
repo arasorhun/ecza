@@ -12,8 +12,8 @@ android {
         applicationId = "com.eczadolabi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.7.1"
+        versionCode = 9
+        versionName = "0.8"
     }
     // Sabit test anahtarı: yeni APK, veriler silinmeden eskisinin üzerine kurulur.
     // Yayın için KULLANILMAZ.
@@ -32,6 +32,9 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+// APK adı: EczaDolabim-<sürüm>-debug.apk
+base { archivesName.set("EczaDolabim-${android.defaultConfig.versionName}") }
 
 dependencies {
     implementation(platform(libs.compose.bom))

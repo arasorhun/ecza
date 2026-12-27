@@ -35,6 +35,7 @@ private const val SCAN = "scan"
 private const val SCAN_FOR = "scanfor:"
 private const val DETAIL = "detail:"
 private const val ADD_BOX = "addbox:"
+private const val LEAFLET = "leaflet:"
 
 @Composable
 fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
@@ -45,6 +46,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     var scanFromForm by rememberSaveable { mutableStateOf(false) }
     // Detaydan geri dönülecek ekran.
     var detailFrom by rememberSaveable { mutableStateOf(HOME) }
+    var leafletFrom by rememberSaveable { mutableStateOf(LIST) }
     var route by rememberSaveable { mutableStateOf(HOME) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
@@ -72,7 +74,12 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         onQuery = { query = it },
                         onFilter = { filter = it },
                         onOpen = { detailFrom = LIST; route = DETAIL + it },
+                        onLeaflet = { leafletFrom = LIST; route = LEAFLET + it },
                     )
+                }
+                route.startsWith(LEAFLET) -> {
+                    BackHandler { route = leafletFrom }
+                    LeafletScreen(route.removePrefix(LEAFLET)) { route = leafletFrom }
                 }
                 route.startsWith(DETAIL) -> {
                     val id = route.removePrefix(DETAIL)
@@ -94,6 +101,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         onAddBox = { cabinet.addBoxes(id, listOf(it), me) },
                         onSetBox = { cabinet.setBox(id, it, me) },
                         onDeleteBox = { cabinet.deleteBox(it, me) },
+                        onLeaflet = { leafletFrom = DETAIL + id; route = LEAFLET + it },
                     )
                 }
                 route == SCAN || route.startsWith(SCAN_FOR) || route.startsWith(ADD_BOX) -> {

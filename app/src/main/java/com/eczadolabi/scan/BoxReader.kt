@@ -86,6 +86,9 @@ object BoxText {
 
     fun key(name: String) = TurkishSearch.fold(name).filter(Char::isLetterOrDigit)
 
+    /** Karede eczane etiketi mi var? Öyleyse kutu resmi alınmaz. */
+    fun isLabel(lines: List<String>): Boolean = lines.any { DOSING.containsMatchIn(TurkishSearch.fold(it)) }
+
     /** Büyük, düz, ortada, kesilmemiş ve net yazı yüksek puan alır. */
     fun score(line: TextLine, width: Int, height: Int, sharpness: Float): Float {
         val size = (line.bottom - line.top).toFloat() / height

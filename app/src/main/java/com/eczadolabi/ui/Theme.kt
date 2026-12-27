@@ -8,7 +8,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 val Blue = Color(0xFF1E4E9C)
-val OffWhite = Color(0xFFF7F4EC)
+val OffWhite = Color(0xFFF5F8FD)
+val DeepBlue = Color(0xFF123A7A)
+val BrightBlue = Color(0xFF2F7BD8)
 
 private val Light = lightColorScheme(
     primary = Blue, onPrimary = Color.White,
@@ -19,7 +21,7 @@ private val Light = lightColorScheme(
     onSurfaceVariant = Color(0xFF5B6576),
     surfaceContainer = Color.White, surfaceContainerHigh = Color.White,
     surfaceContainerHighest = Color.White,
-    outline = Color(0xFFB7BFCC), outlineVariant = Color(0xFFE4E0D5),
+    outline = Color(0xFFB7BFCC), outlineVariant = Color(0xFFE1E8F4),
 )
 
 private val Dark = darkColorScheme(
