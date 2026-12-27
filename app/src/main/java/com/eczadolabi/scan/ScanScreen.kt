@@ -58,6 +58,9 @@ import java.util.concurrent.Executors
 fun ScanScreen(
     lookup: (String) -> Drug?,
     similar: (String, String) -> List<Drug>,
+    isListed: (String) -> Boolean,
+    /** İlaç zaten biliniyorsa adı; kutunun üstündeki başka yazılar ad sanılmaz. */
+    fixedName: String,
     onDone: (ScanInfo, Bitmap?) -> Unit,
     onManual: () -> Unit,
 ) {
@@ -82,7 +85,7 @@ fun ScanScreen(
         Text("Önce karekodu, sonra adın yazdığı yüzü gösterin. Karekod küçükse 2x'e basıp kutuyu biraz uzaktan tutun; netlemek için görüntüye dokunun.")
         Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large), contentAlignment = Alignment.Center) {
             if (granted) {
-                Camera(context, owner, onCode = { found ->
+                Camera(context, owner, isListed, onCode = { found ->
                     // Son kullanma tarihi olan karekod, düz barkoda tercih edilir.
                     if (code == null || (code?.expiry.isNullOrEmpty() && found.expiry.isNotEmpty())) code = found
                     if (drug == null) drug = lookup(found.barcode)
@@ -97,7 +100,7 @@ fun ScanScreen(
         // Barkod listede bulunduysa bilgiler listeden gelir; kamera okuması yalnız eksikleri doldurur.
         val known = drug ?: picked
         val shown = info.copy(
-            name = known?.shortName ?: chosen ?: info.name,
+            name = known?.shortName ?: fixedName.ifEmpty { chosen ?: info.name },
             strength = known?.let { BoxText.strength(listOf(it.name)).ifEmpty { info.strength } } ?: info.strength,
             form = known?.let { BoxText.form(listOf(it.name)).ifEmpty { info.form } } ?: info.form,
             ingredient = known?.realIngredient?.ifEmpty { null } ?: info.ingredient,
@@ -129,10 +132,10 @@ fun ScanScreen(
             }
         }
         // Etiket barkodu kapattıysa: okunan ada benzeyenler listeden sunulur.
-        val listed = remember(known, info.name, info.strength) {
-            if (known == null) similar(info.name, info.strength) else emptyList()
+        val listed = remember(known, fixedName, info.name, info.strength) {
+            if (known == null && fixedName.isEmpty()) similar(info.name, info.strength) else emptyList()
         }
-        if (known == null && (listed.isNotEmpty() || info.alternatives.isNotEmpty())) Column(
+        if (known == null && fixedName.isEmpty() && (listed.isNotEmpty() || info.alternatives.isNotEmpty())) Column(
             Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
         ) {
             if (listed.isNotEmpty()) Text("Bunlardan hangisi?")
@@ -162,6 +165,7 @@ fun ScanScreen(
 private fun Camera(
     context: Context,
     owner: LifecycleOwner,
+    isListed: (String) -> Boolean,
     onCode: (BoxCode) -> Unit,
     onRead: (ScanInfo, Bitmap?) -> Unit,
 ) {
@@ -180,7 +184,7 @@ private fun Camera(
         val main = ContextCompat.getMainExecutor(context)
         val worker = Executors.newSingleThreadExecutor()
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        val reader = FrameReader()
+        val reader = FrameReader(isListed)
         val barcodes = BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder()
                 .setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_EAN_13)
@@ -280,8 +284,8 @@ private fun upright(proxy: ImageProxy): Bitmap {
 }
 
 /** Her ad için o adın en iyi göründüğü karenin küçük resmini tutar. */
-private class FrameReader {
-    private val session = ScanSession()
+private class FrameReader(isListed: (String) -> Boolean) {
+    private val session = ScanSession(isListed)
     private val pictures = HashMap<String, Bitmap>()
 
     fun read(frame: Bitmap, lines: List<TextLine>): Pair<ScanInfo, Bitmap?> {

@@ -79,3 +79,18 @@ class SimilarDrugTest {
     @Test fun dozTutanOnce() =
         assertEquals("AUGMENTIN BID 625 MG TABLET", db.similar("Augmentin BID", "625 mg").first().name)
 }
+
+class BlankBarcodeTest {
+    private val db = DrugDb(listOf(Drug("8699", "PAROL 500 MG", "", "", ""), Drug("", "TAFANEX 25 MG", "", "", "")))
+
+    /** Kullanıcının bildirdiği hata: barkodsuz eski kayıtlar hep aynı ilaca eşleşiyordu. */
+    @Test fun bosBarkodEslesmez() {
+        assertNull(db.byBarcode(""))
+        assertEquals("PAROL 500 MG", db.byBarcode("8699")?.name)
+    }
+
+    @Test fun markaTaninir() {
+        assertTrue(db.hasBrand("Parol"))
+        assertFalse(db.hasBrand("Ayşe Yılmaz"))
+    }
+}

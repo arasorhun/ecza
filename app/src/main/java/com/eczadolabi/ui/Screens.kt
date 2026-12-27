@@ -33,6 +33,8 @@ private const val NEW = "new"
 private const val EDIT = "edit:"
 private const val SCAN = "scan"
 private const val SCAN_FOR = "scanfor:"
+private const val DETAIL = "detail:"
+private const val ADD_BOX = "addbox:"
 
 @Composable
 fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
@@ -41,6 +43,8 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     // Kamera açılıp kapanırken formda yazılanlar kaybolmasın.
     val forms = rememberSaveableStateHolder()
     var scanFromForm by rememberSaveable { mutableStateOf(false) }
+    // Detaydan geri dönülecek ekran.
+    var detailFrom by rememberSaveable { mutableStateOf(HOME) }
     var route by rememberSaveable { mutableStateOf(HOME) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
@@ -67,17 +71,45 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         items, query, filter,
                         onQuery = { query = it },
                         onFilter = { filter = it },
-                        onOpen = { route = EDIT + it },
+                        onOpen = { detailFrom = LIST; route = DETAIL + it },
                     )
                 }
-                route == SCAN || route.startsWith(SCAN_FOR) -> {
-                    val target = if (route == SCAN) NEW else EDIT + route.removePrefix(SCAN_FOR)
+                route.startsWith(DETAIL) -> {
+                    val id = route.removePrefix(DETAIL)
+                    val back = { cabinet.clearScan(); route = detailFrom }
+                    BackHandler { back() }
+                    val item = items?.firstOrNull { it.medicine.id == id }
+                    val drugs = remember { DrugRepository.get(context) }
+                    if (item != null) DetailScreen(
+                        item, cabinet.scan,
+                        lookup = { drugs.db.byBarcode(it) },
+                        onScanUsed = { cabinet.clearScan() },
+                        onBack = back,
+                        onEdit = { forms.removeState(EDIT + id); route = EDIT + id },
+                        onScanBox = {
+                            cabinet.clearScan()
+                            cabinet.scanName = item.medicine.name
+                            route = ADD_BOX + id
+                        },
+                        onAddBox = { cabinet.addBoxes(id, listOf(it), me) },
+                        onSetBox = { cabinet.setBox(id, it, me) },
+                        onDeleteBox = { cabinet.deleteBox(it, me) },
+                    )
+                }
+                route == SCAN || route.startsWith(SCAN_FOR) || route.startsWith(ADD_BOX) -> {
+                    val target = when {
+                        route == SCAN -> NEW
+                        route.startsWith(ADD_BOX) -> DETAIL + route.removePrefix(ADD_BOX)
+                        else -> EDIT + route.removePrefix(SCAN_FOR)
+                    }
                     val cancel = { route = if (route == SCAN && !scanFromForm) HOME else target }
                     BackHandler { cancel() }
                     val drugs = remember { DrugRepository.get(context) }
                     ScanScreen(
                         lookup = { drugs.db.byBarcode(it) },
                         similar = { name, strength -> drugs.db.similar(name, strength) },
+                        isListed = { drugs.db.hasBrand(it) },
+                        fixedName = if (route == SCAN && !scanFromForm) "" else cabinet.scanName,
                         onDone = { info, picture ->
                             cabinet.scan = info
                             if (picture != null) cabinet.scanPicture = picture
@@ -89,27 +121,30 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                 route == NEW || route.startsWith(EDIT) -> {
                     val key = route
                     val id = if (key == NEW) null else key.removePrefix(EDIT)
-                    val back = {
+                    fun leave(to: String) {
                         cabinet.clearScan()
                         forms.removeState(key)
-                        route = HOME
+                        route = to
                     }
+                    val back = { leave(if (id == null) HOME else DETAIL + id) }
                     BackHandler { back() }
                     val item = items?.firstOrNull { it.medicine.id == id }
                     if (id == null || item != null) forms.SaveableStateProvider(key) {
                         MedicineForm(
                             item, items.orEmpty(), cabinet.scan, cabinet.scanPicture,
                             onScanUsed = { cabinet.scan = null },
-                            onScan = {
+                            onScan = { name ->
+                                cabinet.scanName = name
                                 scanFromForm = true
                                 route = if (id == null) SCAN else SCAN_FOR + id
                             },
                             onBack = back,
-                            onDelete = item?.let { { cabinet.delete(it.medicine.id, me); back() } },
+                            onDelete = item?.let { { cabinet.delete(it.medicine.id, me); leave(HOME) } },
                             onAddTo = { other, boxes ->
                                 cabinet.addBoxes(other, boxes, me)
                                 Toast.makeText(context, "Kutu eklendi", Toast.LENGTH_SHORT).show()
-                                back()
+                                detailFrom = HOME
+                                leave(DETAIL + other)
                             },
                         ) { draft, usePhoto ->
                             cabinet.save(id, draft, usePhoto, me)
@@ -126,7 +161,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                             scanFromForm = false
                             route = SCAN
                         },
-                        onOpen = { route = EDIT + it },
+                        onOpen = { detailFrom = HOME; route = DETAIL + it },
                         onList = { filter = it; query = ""; route = LIST },
                         onFamily = { pairing.cancel(); route = FAMILY },
                     )

@@ -39,6 +39,17 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.addBoxes(id, boxes, profile) }
     }
 
+    fun setBox(medicineId: String, box: BoxDraft, profile: Profile) {
+        viewModelScope.launch { repo.setBox(medicineId, box, profile) }
+    }
+
+    fun deleteBox(id: String, profile: Profile) {
+        viewModelScope.launch { repo.deleteBox(id, profile) }
+    }
+
+    /** Kamera açılırken bilinen ilaç adı. */
+    var scanName = ""
+
     fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile) {
         val picture = scanPicture.takeIf { usePhoto }
         clearScan()

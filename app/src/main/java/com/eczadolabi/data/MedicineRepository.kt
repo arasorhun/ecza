@@ -67,6 +67,15 @@ class MedicineRepository(private val db: AppDatabase) {
         drafts.forEach { saveBox(medicineId, it.copy(id = ""), now, profile) }
     }
 
+    /** Detay ekranından tek kutunun tarihini değiştirme. */
+    suspend fun setBox(medicineId: String, draft: BoxDraft, profile: Profile) = db.withTransaction {
+        saveBox(medicineId, draft, System.currentTimeMillis(), profile)
+    }
+
+    suspend fun deleteBox(id: String, profile: Profile) = db.withTransaction {
+        removeBox(id, System.currentTimeMillis(), profile)
+    }
+
     private suspend fun saveBox(medicineId: String, draft: BoxDraft, now: Long, profile: Profile) {
         val old = draft.id.takeIf { it.isNotEmpty() }?.let { boxes.find(it) }
         // Form açıkken başka telefonda silinen kutu geri gelmesin.

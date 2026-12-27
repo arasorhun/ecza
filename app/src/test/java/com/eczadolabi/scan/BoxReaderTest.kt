@@ -79,3 +79,21 @@ class BoxReaderDateTest {
         assertEquals("06/2028", s.info().expiry)
     }
 }
+
+class LabelTest {
+    @Test fun kullanimTarifiAdOlmaz() {
+        listOf("SABAH - AKŞAM", "Sabah akşam tok karnına", "Günde 2 kez", "Akşamları", "ŞİFA ECZANESİ", "Hasta: A. Y.")
+            .forEach { assertNull(it, BoxText.nameIn(it)) }
+        assertEquals("TOKSİN", BoxText.nameIn("TOKSİN"))
+    }
+
+    @Test fun listedekiAdEtiketYazisiniGecer() {
+        val s = ScanSession { it == "PAROL" }
+        val frame = listOf(
+            TextLine("Ayşe Yılmaz", 100, 100, 700, 220, 0f, 0.9f),
+            TextLine("PAROL", 100, 400, 300, 440, 0f, 0.9f),
+        )
+        repeat(3) { s.add(frame, 960, 1280) { 500f } }
+        assertEquals("PAROL", s.info().name)
+    }
+}

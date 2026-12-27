@@ -31,6 +31,8 @@ object BoxText {
     private val DATE = Regex("""(?<!\d)(0[1-9]|1[0-2])\s?[/.\-]\s?(20[2-4]\d)(?!\d)""")
     /** Tarih, parti ve fiyat satırları ilaç adı olamaz. */
     private val NOT_NAME = Regex("""(?<![a-z])(s\.?k\.?t|son kul|exp|mfg|u\.?r\.?t|uretim|lot|parti no|seri no|p\.?s\.?f|karekod|gtin)(?![a-z])""")
+    /** Eczane etiketindeki kullanım tarifi de ad değildir. */
+    private val DOSING = Regex("""(?<![a-z])((sabah|ogle|aksam|yemekten|eczane)[a-z]*|gunde|kez|defa|tok|ac karn[a-z]*|hasta)(?![a-z])""")
     private val SHORT_DATE = Regex("""(?<!\d)\d{1,2}\s?[/.\-]\s?(20)?\d{2}(?!\d)""")
 
     private val SKIP = setOf(
@@ -72,7 +74,8 @@ object BoxText {
 
     /** Satır ilaç adı olabilecekse temizlenmiş adı, değilse null döner. */
     fun nameIn(text: String): String? {
-        if (NOT_NAME.containsMatchIn(TurkishSearch.fold(text)) || SHORT_DATE.containsMatchIn(text)) return null
+        val folded = TurkishSearch.fold(text)
+        if (NOT_NAME.containsMatchIn(folded) || DOSING.containsMatchIn(folded) || SHORT_DATE.containsMatchIn(text)) return null
         val cleaned = STRENGTH.replace(text, " ").replace(Regex("""[®™©*]"""), "")
             .split(Regex("""\s+""")).filter { it.isNotBlank() }
         val words = cleaned.filter { w -> TurkishSearch.fold(w).filter(Char::isLetter) !in SKIP }
@@ -134,8 +137,8 @@ object BoxText {
 }
 
 /** Kareler boyunca okunanları biriktirir. Tek iş parçacığından çağrılır. */
-class ScanSession {
-    private class Candidate(var name: String) {
+class ScanSession(private val isListed: (String) -> Boolean = { false }) {
+    private class Candidate(var name: String, val listed: Boolean) {
         var total = 0f
         var best = 0f
         var seen = 0
@@ -163,7 +166,7 @@ class ScanSession {
             .forEach { (line, name) ->
                 val score = BoxText.score(line, width, height, sharpness(line))
                 val key = BoxText.key(name)
-                val c = candidates.getOrPut(key) { Candidate(name) }
+                val c = candidates.getOrPut(key) { Candidate(name, isListed(name)) }
                 c.seen++
                 c.total += score
                 if (score > c.best) {
@@ -175,7 +178,11 @@ class ScanSession {
         return improved
     }
 
-    private fun ranked() = candidates.entries.sortedByDescending { it.value.total }
+    /** İlaç listesinde markası olan ad, etiketteki yazılardan önce gelir. */
+    private fun ranked() = candidates.entries.sortedWith(
+        compareByDescending<MutableMap.MutableEntry<String, Candidate>> { it.value.listed && it.value.seen >= 2 }
+            .thenByDescending { it.value.total }
+    )
 
     /** Üretim tarihi SKT'nin önüne geçmesin: en ileri tarih; tek karelik yanlış okuma elenir. */
     private fun expiry(): String {

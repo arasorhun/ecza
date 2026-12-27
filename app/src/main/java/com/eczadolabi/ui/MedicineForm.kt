@@ -43,7 +43,7 @@ fun MedicineForm(
     scan: ScanInfo?,
     picture: Bitmap?,
     onScanUsed: () -> Unit,
-    onScan: () -> Unit,
+    onScan: (String) -> Unit,
     onBack: () -> Unit,
     onDelete: (() -> Unit)?,
     onAddTo: (String, List<BoxDraft>) -> Unit,
@@ -152,7 +152,7 @@ fun MedicineForm(
             if (picture != null && saved.isNotEmpty()) TextButton({ newPhoto = !newPhoto }, Modifier.align(Alignment.CenterHorizontally)) {
                 Text(if (newPhoto) "Eski resim kalsın" else "Yeni çekilen resmi kullan")
             }
-            OutlinedButton(onScan, Modifier.fillMaxWidth().height(52.dp)) { Text("Kutuyu kamerayla okut") }
+            OutlinedButton({ onScan(name) }, Modifier.fillMaxWidth().height(52.dp)) { Text("Kutuyu kamerayla okut") }
             if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.primary)
             if (duplicate != null) Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

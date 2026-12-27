@@ -23,10 +23,16 @@ fun cleanName(name: String): String =
     name.replace(PACK_IN_BRACKETS, "").replace(PACK_AFTER_COMMA, "").trim().ifEmpty { name.trim() }
 
 class DrugDb(val drugs: List<Drug>) {
-    private val barcodes by lazy { drugs.associateBy { it.barcode } }
+    // Listede barkodu boş ürünler var; boş barkodlu kayıtlarla eşleşmesinler.
+    private val barcodes by lazy { drugs.filter { it.barcode.isNotBlank() }.associateBy { it.barcode } }
     private val folded by lazy { drugs.map { TurkishSearch.fold(it.name) to it } }
 
     fun byBarcode(barcode: String): Drug? = barcodes[barcode]
+
+    private val brands by lazy { folded.map { it.first.substringBefore(' ').trim(',', '.', '-', '®') }.filter { it.length >= 4 }.toSet() }
+
+    /** Okunan yazıda listedeki bir marka geçiyor mu? */
+    fun hasBrand(name: String): Boolean = words(name).any { it in brands }
 
     /** Ad yazarken öneri: yazılan bütün parçalar geçmeli; aynı ürünün farklı kutuları bir kez çıkar. */
     fun search(query: String, limit: Int = 5): List<Drug> {

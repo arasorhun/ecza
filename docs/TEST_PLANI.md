@@ -65,3 +65,10 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 10. İki telefonda aynı ilaca birer kutu ekleyin: ikisinde de iki kutu da görünüyor.
 11. "Yedek al", sonra "Yedekten yükle": hata yok, kayıtlar çiftlenmiyor.
 12. Yanlış bir dosya seçince "okunamadı" yazıyor, dolap değişmiyor.
+
+## 0.7.1
+1. Eski kayıtta "Listeden tamamla": Tafanex yerine o ilacın kendisi ya da "bulunamadı" çıkıyor.
+2. Eczane etiketi kameradayken "sabah akşam" ilaç adı olmuyor.
+3. İlaca dokununca detay açılıyor; "İlaç bilgilerini düzenle" resmin altında.
+4. Detayda "+ Kutu ekle": tarih seçerek ve kamerayla ekleniyor.
+5. Kutuya dokunup tarih değiştirme ve kutu silme çalışıyor; diğer telefona yansıyor.
