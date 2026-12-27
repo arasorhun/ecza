@@ -18,8 +18,9 @@ class PhotoStore(context: Context) {
 
     fun save(bitmap: Bitmap): String {
         folder.mkdirs()
+        // İçerik WEBP (saydam kenar için); eşitleme ve yedek ".jpg" adını beklediği için uzantı aynı kalır.
         val name = UUID.randomUUID().toString() + ".jpg"
-        file(name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        file(name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.WEBP, 85, it) }
         return name
     }
 }

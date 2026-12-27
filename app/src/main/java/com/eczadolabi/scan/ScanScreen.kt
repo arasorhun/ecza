@@ -8,13 +8,14 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import com.eczadolabi.ui.BrightBlue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.activity.compose.BackHandler
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
@@ -177,7 +178,7 @@ fun ScanScreen(
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 (own ?: picture)?.let {
-                    Image(it.asImageBitmap(), "Kutu resmi", Modifier.size(72.dp).clip(MaterialTheme.shapes.medium))
+                    Image(it.asImageBitmap(), "Kutu resmi", Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).background(BrightBlue))
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(Modifier.weight(1f)) {
@@ -228,7 +229,7 @@ fun ScanScreen(
         AlertDialog(
             onDismissRequest = { shot = null },
             title = { Text("Resim nasıl?") },
-            text = { Image(trimmed.asImageBitmap(), "Çekilen resim", Modifier.fillMaxWidth().aspectRatio(1f)) },
+            text = { Image(trimmed.asImageBitmap(), "Çekilen resim", Modifier.fillMaxWidth().aspectRatio(1f).background(BrightBlue)) },
             confirmButton = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BigButton("Bu resmi kullan") { own = trimmed; shot = null; framing = false }
@@ -476,7 +477,7 @@ private fun thumbnail(frame: Bitmap, lines: List<TextLine>, edge: Float = 0.04f)
     val scale = side.toFloat() / maxOf(w, h, 1)
     val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(square)
-    canvas.drawColor(Color.WHITE)
+    // Kenar boşluğu saydam kalır; arkasındaki mavi görünür.
     val target = RectF((side - w * scale) / 2, (side - h * scale) / 2, (side + w * scale) / 2, (side + h * scale) / 2)
     canvas.drawBitmap(frame, Rect(x, y, x + w.coerceAtLeast(1), y + h.coerceAtLeast(1)), target, Paint(Paint.FILTER_BITMAP_FLAG))
     return square

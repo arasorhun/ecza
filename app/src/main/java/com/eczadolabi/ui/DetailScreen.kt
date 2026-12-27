@@ -90,7 +90,7 @@ fun DetailScreen(
             }
             val picture = Modifier.padding(top = 40.dp, bottom = 36.dp).size(200.dp)
                 .align(Alignment.Center).clip(MaterialTheme.shapes.large)
-            if (medicine.photo.isNotEmpty()) Photo(medicine.photo, picture.clickable { zoomed = true })
+            if (medicine.photo.isNotEmpty()) Photo(medicine.photo, picture.clickable { zoomed = true }, backdrop = Color.Transparent)
             else Box(picture, contentAlignment = Alignment.Center) { PillMark(Modifier.size(140.dp)) }
             if (medicine.photo.isNotEmpty()) Text(
                 "Büyütmek için resme dokunun", Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), color = Color.White,

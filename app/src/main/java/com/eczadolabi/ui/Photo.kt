@@ -33,14 +33,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun Photo(name: String, modifier: Modifier) {
+fun Photo(name: String, modifier: Modifier, backdrop: Color = BrightBlue) {
     val context = LocalContext.current
     val image by produceState<ImageBitmap?>(null, name) {
         value = withContext(Dispatchers.IO) {
             BitmapFactory.decodeFile(PhotoStore(context).file(name).path)?.asImageBitmap()
         }
     }
-    image?.let { Image(it, "Kutu resmi", modifier, contentScale = ContentScale.Crop) }
+    image?.let { Image(it, "Kutu resmi", modifier.background(backdrop), contentScale = ContentScale.Crop) }
 }
 
 /** Kutu resmini tam ekran gösterir; iki parmakla yakınlaştırılır. */
@@ -66,9 +66,9 @@ fun PhotoViewer(name: String, onClose: () -> Unit) {
                             val moved = offset + pan
                             offset = Offset(moved.x.coerceIn(-limit, limit), moved.y.coerceIn(-limit, limit))
                             // Yakınlaştırılmamışken aşağı ya da yukarı kaydırınca kapanır.
-                            if (scale == 1f && !pinched) swiped += pan.y
+                            if (scale < 1.1f && !pinched) swiped += pan.y
                         } while (event.changes.any { it.pressed })
-                        if (abs(swiped) > 100.dp.toPx()) onClose()
+                        if (abs(swiped) > 40.dp.toPx()) onClose()
                     }
                 },
                 contentAlignment = Alignment.Center,

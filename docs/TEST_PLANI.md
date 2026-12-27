@@ -100,3 +100,8 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 2. "Resmi ben çekeyim": çerçeve, "Çek", kırpma sonucu.
 3. Büyütülen resimde aşağı/yukarı kaydırınca kapanıyor mu?
 4. Yazı tipi (Inter).
+
+## 0.8.4
+1. Yazı tipi Roboto.
+2. Yeni çekilen resimde kenarlar mavi mi (liste, detay)?
+3. Büyütülen resim kısa kaydırmayla kapanıyor mu?

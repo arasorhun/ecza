@@ -13,10 +13,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Maketteki gibi sade yazı tipi (SIL OFL); telefonun yazı tipi ayarından etkilenmez. */
-private val Inter = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_bold, FontWeight.Bold),
+private val Roboto = FontFamily(
+    Font(R.font.roboto_regular, FontWeight.Normal),
+    Font(R.font.roboto_medium, FontWeight.Medium),
+    Font(R.font.roboto_bold, FontWeight.Bold),
 )
 
 val Blue = Color(0xFF1E4E9C)
@@ -60,21 +60,21 @@ fun EczaTheme(content: @Composable () -> Unit) {
         // Yaşlı gözler için yazılar standarttan bir boy büyük.
         typography = Typography().let {
             it.copy(
-                displayLarge = it.displayLarge.copy(fontFamily = Inter),
-                displaySmall = it.displaySmall.copy(fontFamily = Inter),
-                headlineLarge = it.headlineLarge.copy(fontFamily = Inter),
-                displayMedium = it.displayMedium.copy(fontFamily = Inter),
-                headlineMedium = it.headlineMedium.copy(fontFamily = Inter),
-                headlineSmall = it.headlineSmall.copy(fontFamily = Inter),
-                titleLarge = it.titleLarge.copy(fontFamily = Inter),
-                titleSmall = it.titleSmall.copy(fontFamily = Inter),
-                labelMedium = it.labelMedium.copy(fontFamily = Inter),
-                labelSmall = it.labelSmall.copy(fontFamily = Inter),
-                bodyLarge = it.bodyLarge.copy(fontFamily = Inter, fontSize = 18.sp, lineHeight = 26.sp),
-                bodyMedium = it.bodyMedium.copy(fontFamily = Inter, fontSize = 16.sp, lineHeight = 23.sp),
-                bodySmall = it.bodySmall.copy(fontFamily = Inter, fontSize = 15.sp, lineHeight = 21.sp),
-                labelLarge = it.labelLarge.copy(fontFamily = Inter, fontSize = 17.sp, lineHeight = 22.sp),
-                titleMedium = it.titleMedium.copy(fontFamily = Inter, fontSize = 19.sp, lineHeight = 26.sp),
+                displayLarge = it.displayLarge.copy(fontFamily = Roboto),
+                displaySmall = it.displaySmall.copy(fontFamily = Roboto),
+                headlineLarge = it.headlineLarge.copy(fontFamily = Roboto),
+                displayMedium = it.displayMedium.copy(fontFamily = Roboto),
+                headlineMedium = it.headlineMedium.copy(fontFamily = Roboto),
+                headlineSmall = it.headlineSmall.copy(fontFamily = Roboto),
+                titleLarge = it.titleLarge.copy(fontFamily = Roboto),
+                titleSmall = it.titleSmall.copy(fontFamily = Roboto),
+                labelMedium = it.labelMedium.copy(fontFamily = Roboto),
+                labelSmall = it.labelSmall.copy(fontFamily = Roboto),
+                bodyLarge = it.bodyLarge.copy(fontFamily = Roboto, fontSize = 18.sp, lineHeight = 26.sp),
+                bodyMedium = it.bodyMedium.copy(fontFamily = Roboto, fontSize = 16.sp, lineHeight = 23.sp),
+                bodySmall = it.bodySmall.copy(fontFamily = Roboto, fontSize = 15.sp, lineHeight = 21.sp),
+                labelLarge = it.labelLarge.copy(fontFamily = Roboto, fontSize = 17.sp, lineHeight = 22.sp),
+                titleMedium = it.titleMedium.copy(fontFamily = Roboto, fontSize = 19.sp, lineHeight = 26.sp),
             )
         },
         content = content,
