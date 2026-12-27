@@ -49,6 +49,8 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kamera açılırken bilinen ilaç adı. */
     var scanName = ""
+    /** Resmi kullanıcı kendisi çekip onayladı: eskisinin yerine geçer. */
+    var scanPictureOwn = false
 
     fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile) {
         val picture = scanPicture.takeIf { usePhoto }

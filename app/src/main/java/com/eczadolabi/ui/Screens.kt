@@ -118,9 +118,12 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         similar = { name, strength -> drugs.db.similar(name, strength) },
                         isListed = { drugs.db.hasBrand(it) },
                         fixedName = if (route == SCAN && !scanFromForm) "" else cabinet.scanName,
-                        onDone = { info, picture ->
+                        onDone = { info, picture, own ->
                             cabinet.scan = info
-                            if (picture != null) cabinet.scanPicture = picture
+                            if (picture != null) {
+                                cabinet.scanPicture = picture
+                                cabinet.scanPictureOwn = own
+                            }
                             route = target
                         },
                         onManual = { route = target },
@@ -139,7 +142,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                     val item = items?.firstOrNull { it.medicine.id == id }
                     if (id == null || item != null) forms.SaveableStateProvider(key) {
                         MedicineForm(
-                            item, items.orEmpty(), cabinet.scan, cabinet.scanPicture,
+                            item, items.orEmpty(), cabinet.scan, cabinet.scanPicture, cabinet.scanPictureOwn,
                             onScanUsed = { cabinet.scan = null },
                             onScan = { name ->
                                 cabinet.scanName = name

@@ -105,3 +105,6 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 1. Yazı tipi Roboto.
 2. Yeni çekilen resimde kenarlar mavi mi (liste, detay)?
 3. Büyütülen resim kısa kaydırmayla kapanıyor mu?
+
+## 0.8.5
+1. Kayıtlı ilaçta "Resmi ben çekeyim" ile çekip kaydedin: yeni (mavi kenarlı) resim kalıyor mu?

@@ -71,7 +71,7 @@ fun ScanScreen(
     isListed: (String) -> Boolean,
     /** İlaç zaten biliniyorsa adı; kutunun üstündeki başka yazılar ad sanılmaz. */
     fixedName: String,
-    onDone: (ScanInfo, Bitmap?) -> Unit,
+    onDone: (ScanInfo, Bitmap?, Boolean) -> Unit,
     onManual: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -219,7 +219,7 @@ fun ScanScreen(
         BigOutlinedButton("Kamerasız, elle yaz", onManual)
         }
         if (!framing) Button(
-            onClick = { onDone(shown, own ?: picture) },
+            onClick = { onDone(shown, own ?: picture, own != null) },
             modifier = Modifier.fillMaxWidth().height(60.dp),
             enabled = name.isNotEmpty() || shown.expiry.isNotEmpty(),
         ) { Text(if (info.stable || known != null) "Tamam, devam et" else "Devam et", style = MaterialTheme.typography.titleMedium) }

@@ -4,6 +4,7 @@ package com.eczadolabi.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,6 +43,7 @@ fun MedicineForm(
     all: List<Item>,
     scan: ScanInfo?,
     picture: Bitmap?,
+    ownPicture: Boolean,
     onScanUsed: () -> Unit,
     onScan: (String) -> Unit,
     onBack: () -> Unit,
@@ -68,6 +70,8 @@ fun MedicineForm(
     var notice by rememberSaveable { mutableStateOf("") }
     // Kayıtlı resmin yerine yenisi ancak istenirse geçer.
     var newPhoto by rememberSaveable { mutableStateOf(medicine?.photo.isNullOrEmpty()) }
+    // Otomatik kare eskisinin yerine sorulmadan geçmez; elle çekilen geçer.
+    LaunchedEffect(picture) { if (picture != null && ownPicture) newPhoto = true }
 
     // Kameradan gelenler boş alanları doldurur; kutu tarihi farklıysa sorulur.
     LaunchedEffect(scan) {
@@ -147,7 +151,7 @@ fun MedicineForm(
         ) {
             val image = Modifier.size(120.dp).align(Alignment.CenterHorizontally).clip(MaterialTheme.shapes.medium)
             val saved = medicine?.photo.orEmpty()
-            if (picture != null && newPhoto) Image(picture.asImageBitmap(), "Kutu resmi", image)
+            if (picture != null && newPhoto) Image(picture.asImageBitmap(), "Kutu resmi", image.background(BrightBlue))
             else if (saved.isNotEmpty()) Photo(saved, image)
             if (picture != null && saved.isNotEmpty()) BigOutlinedButton(if (newPhoto) "Eski resim kalsın" else "Yeni çekilen resmi kullan") {
                 newPhoto = !newPhoto
