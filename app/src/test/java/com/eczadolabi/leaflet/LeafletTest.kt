@@ -24,4 +24,16 @@ class LeafletTest {
         assertNull(LeafletMatch.link("<a href=\"https://baska.site/x.pdf\">"))
         assertEquals("oGFgz87N1AtCIWlsgDT5nbPo", LeafletMatch.token("""data: { _token: "oGFgz87N1AtCIWlsgDT5nbPo", }"""))
     }
+
+    @Test fun filmKapliFarkiSordurmaz() {
+        val list = listOf("ZYRTEC 10 MG FİLM KAPLI TABLET", "ZYRTEC 10 MG/ML ORAL DAMLA", "ZYRTEC 1 MG/ML ŞURUP").map(::row)
+        assertEquals(list[0].name, LeafletMatch.exact("ZYRTEC 10 MG FİLM TABLET", list)?.name)
+        assertNull(LeafletMatch.exact("Zyrtec", list))
+        assertNull(LeafletMatch.exact("ZYRTEC 5 MG FİLM TABLET", list))
+    }
+
+    @Test fun hataNedeniAyrilir() {
+        assertTrue("İnternete" in LeafletMatch.reason(java.net.UnknownHostException()))
+        assertTrue("HTTP 503" in LeafletMatch.reason(java.io.IOException("HTTP 503")))
+    }
 }

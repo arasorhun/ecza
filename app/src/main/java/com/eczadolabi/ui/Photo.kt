@@ -1,6 +1,20 @@
 package com.eczadolabi.ui
 
 import android.graphics.BitmapFactory
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,4 +37,34 @@ fun Photo(name: String, modifier: Modifier) {
         }
     }
     image?.let { Image(it, "Kutu resmi", modifier, contentScale = ContentScale.Crop) }
+}
+
+/** Kutu resmini tam ekran gösterir; iki parmakla yakınlaştırılır. */
+@Composable
+fun PhotoViewer(name: String, onClose: () -> Unit) {
+    var scale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp)) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 5f)
+                        val limit = size.width * (scale - 1f) / 2f
+                        val moved = offset + pan
+                        offset = Offset(moved.x.coerceIn(-limit, limit), moved.y.coerceIn(-limit, limit))
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Photo(
+                    name,
+                    Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer {
+                        scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
+                    },
+                )
+            }
+            BigButton("Kapat", onClose)
+        }
+    }
 }

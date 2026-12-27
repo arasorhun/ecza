@@ -223,7 +223,8 @@ fun MedicineList(
         item {
             OutlinedTextField(
                 query, onQuery, Modifier.fillMaxWidth(),
-                placeholder = { Text("İlaç, etken madde ya da “ağrı”") },
+                placeholder = { Text("İlaç ya da şikayet") },
+                supportingText = { Text("Örnek: parol, ağrı, mide", style = MaterialTheme.typography.bodyMedium) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(Icons.Filled.Close, "Temizle") }
@@ -257,7 +258,7 @@ fun MedicineList(
                     if (catalogue.isEmpty()) "Listede eşleşen ilaç yok."
                     else "Bu bir öneri değildir. Aynı gruptaki ilaçlar birbirinin yerine kullanılmaz; " +
                         "kullanmadan önce hekiminize ya da eczacınıza danışın. Güçlü ağrı kesiciler listelenmez.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             items(catalogue, key = { "k:" + it.first }) { (ingredient, products) ->
@@ -274,9 +275,7 @@ fun MedicineList(
                         )
                         else products.take(40).forEach { drug ->
                             val mine = BoxText.key(drug.shortName) in owned
-                            TextButton({ onLeaflet(drug.shortName) }) {
-                                Text(drug.shortName + if (mine) " (dolapta)" else "")
-                            }
+                            BigOutlinedButton(drug.shortName + if (mine) " (dolapta)" else "") { onLeaflet(drug.shortName) }
                         }
                     }
                 }

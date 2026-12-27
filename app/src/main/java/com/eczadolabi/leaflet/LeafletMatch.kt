@@ -1,6 +1,9 @@
 package com.eczadolabi.leaflet
 
 import com.eczadolabi.search.TurkishSearch
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 /** TİTCK KÜB/KT listesindeki bir satır. */
 data class Leaflet(val name: String, val url: String)
@@ -35,7 +38,21 @@ object LeafletMatch {
             }
     }
 
-    /** Yanlış prospektüs açılmasın: sorulmadan yalnız ad bütünüyle aynıysa açılır. */
+    /** Ürünü ayırt etmeyen sözcükler: "film tablet" ile "film kaplı tablet" aynıdır. */
+    private val FILLER = setOf("film", "kapli")
+
+    private fun key(name: String) = words(name).filter { it !in FILLER }.sorted()
+
+    /** Yanlış prospektüs açılmasın: sorulmadan yalnız marka, doz ve biçim tutuyorsa açılır. */
     fun exact(name: String, rows: List<Leaflet>): Leaflet? =
         rows.filter { words(it.name) == words(name) }.singleOrNull()
+            ?: rows.filter { key(it.name) == key(name) && words(it.name).firstOrNull() == words(name).firstOrNull() }.singleOrNull()
+
+    /** Hata iletisi: bağlantı sorunu ile site sorunu ayrı söylenir. */
+    fun reason(error: Throwable): String = when (error) {
+        is UnknownHostException -> "İnternete ulaşılamadı. Bağlantınızı kontrol edin."
+        is SocketTimeoutException -> "TİTCK sitesi zamanında yanıt vermedi. Biraz sonra yeniden deneyin."
+        is SSLException -> "TİTCK sitesiyle güvenli bağlantı kurulamadı."
+        else -> "TİTCK sitesinden alınamadı (${error.message ?: error.javaClass.simpleName})."
+    }
 }

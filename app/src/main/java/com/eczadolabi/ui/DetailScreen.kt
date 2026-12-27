@@ -3,6 +3,7 @@
 package com.eczadolabi.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.List
@@ -74,6 +75,9 @@ fun DetailScreen(
     val barcode = item.boxes.firstOrNull { it.barcode.isNotEmpty() }?.barcode.orEmpty()
     val nearest = item.boxes.map { it.expiry }.filter { parseExpiry(it) != null }.minByOrNull { parseExpiry(it)!! }.orEmpty()
 
+    var zoomed by rememberSaveable { mutableStateOf(false) }
+    if (zoomed) PhotoViewer(medicine.photo) { zoomed = false }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         // Mavi başlıkta büyük kutu resmi.
         Box(
@@ -86,7 +90,7 @@ fun DetailScreen(
             }
             val picture = Modifier.padding(top = 40.dp, bottom = 24.dp).size(220.dp)
                 .align(Alignment.Center).clip(MaterialTheme.shapes.large)
-            if (medicine.photo.isNotEmpty()) Photo(medicine.photo, picture)
+            if (medicine.photo.isNotEmpty()) Photo(medicine.photo, picture.clickable { zoomed = true })
             else Box(picture, contentAlignment = Alignment.Center) { PillMark(Modifier.size(140.dp)) }
         }
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,12 +105,14 @@ fun DetailScreen(
                     medicine.ingredient, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (medicine.photo.isNotEmpty()) Text(
+                "Büyütmek için resme dokunun.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Info(Icons.Filled.Info, "Formu", listOf(medicine.form, medicine.strength).filter { it.isNotEmpty() }.joinToString(" · "))
             Info(Icons.Filled.Home, "Üretici", medicine.manufacturer)
             Info(Icons.AutoMirrored.Filled.List, "Barkod", barcode)
             Info(Icons.Filled.DateRange, "SKT", nearest)
             Info(Icons.Filled.CheckCircle, "Stok", "${item.boxes.size} kutu")
-            Info(Icons.Filled.Edit, "Not", medicine.note)
 
             Button(
                 { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
@@ -123,6 +129,12 @@ fun DetailScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             item.boxes.forEachIndexed { index, box -> BoxRow(index, box) { editing = box.id } }
+            if (medicine.note.isNotEmpty()) {
+                Text("Not", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Text(medicine.note, Modifier.padding(16.dp))
+                }
+            }
         }
     }
 
@@ -135,7 +147,7 @@ fun DetailScreen(
                 OutlinedButton({ choosing = false; adding = true }, Modifier.fillMaxWidth().height(52.dp)) { Text("Tarihi seç") }
             }
         },
-        confirmButton = { TextButton({ choosing = false }) { Text("Vazgeç") } },
+        confirmButton = { BigOutlinedButton("Vazgeç") { choosing = false } },
     )
 
     if (adding) ExpiryPicker(
@@ -165,8 +177,12 @@ fun DetailScreen(
                     else "Son kullanma: ${box.expiry}") + if (warning.isEmpty()) "" else "\n\n$warning"
                 )
             },
-            confirmButton = { TextButton({ scanned = null; onAddBox(box) }) { Text("Ekle") } },
-            dismissButton = { TextButton({ scanned = null }) { Text("Vazgeç") } },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigButton("Ekle") { scanned = null; onAddBox(box) }
+                    BigOutlinedButton("Vazgeç") { scanned = null }
+                }
+            },
         )
     }
 }
@@ -235,15 +251,18 @@ private fun ExpiryPicker(
                         FilterChip(selected = year == it, onClick = { year = it }, label = { Text("$it") })
                     }
                 }
-                if (onDelete != null) TextButton(onDelete) { Text("Bu kutuyu sil", color = MaterialTheme.colorScheme.error) }
+                if (onDelete != null) BigOutlinedButton("Bu kutuyu sil", onDelete)
             }
         },
         confirmButton = {
-            TextButton(
-                { onSave(if (month == null) "" else "%02d/%d".format(month, year)) },
-                enabled = (month == null) == (year == null),
-            ) { Text("Kaydet") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    { onSave(if (month == null) "" else "%02d/%d".format(month, year)) },
+                    Modifier.fillMaxWidth().height(60.dp),
+                    enabled = (month == null) == (year == null),
+                ) { Text("Kaydet", style = MaterialTheme.typography.titleMedium) }
+                BigOutlinedButton("Vazgeç", onDismiss)
+            }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Vazgeç") } },
     )
 }

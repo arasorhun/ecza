@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 val Blue = Color(0xFF1E4E9C)
 val OffWhite = Color(0xFFF5F8FD)
@@ -45,6 +46,16 @@ fun EczaTheme(content: @Composable () -> Unit) {
             medium = RoundedCornerShape(20.dp),
             large = RoundedCornerShape(24.dp),
         ),
+        // Yaşlı gözler için yazılar standarttan bir boy büyük.
+        typography = Typography().let {
+            it.copy(
+                bodyLarge = it.bodyLarge.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                bodyMedium = it.bodyMedium.copy(fontSize = 16.sp, lineHeight = 23.sp),
+                bodySmall = it.bodySmall.copy(fontSize = 15.sp, lineHeight = 21.sp),
+                labelLarge = it.labelLarge.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                titleMedium = it.titleMedium.copy(fontSize = 19.sp, lineHeight = 26.sp),
+            )
+        },
         content = content,
     )
 }

@@ -79,3 +79,12 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 3. Aramada "ağrı": dolaptaki ağrı kesiciler çıkıyor; "Elimde olmayanları da göster" parasetamol vb. gösteriyor.
 4. Ana sayfa, liste ve detay ekranları düzgün görünüyor (karanlık temada da).
 5. APK adı EczaDolabim-0.8-debug.apk.
+
+## 0.8.1
+1. Kutuyu düz gösterin, sonra eğik çevirin: küçük resim bozulmuyor mu?
+2. Yeni eklenen ilaçta detaydaki resme dokunun, iki parmakla büyütün, "Kapat".
+3. Listeden tamamlanmış ilaçta prospektüs: biçim tekrar soruluyor mu? "Yeniden seç" çalışıyor mu?
+4. Prospektüs hatasında yazan cümle; "Yeniden dene".
+5. "TİTCK sayfasında ara" uygulama içinde açılıyor mu, PDF'e dokununca görünüyor mu? Geri tuşu uygulamaya dönüyor mu?
+6. Büyük düğmeler ve yazılar: taşan, kesilen yer var mı?
+7. Not kutuların altında mı?

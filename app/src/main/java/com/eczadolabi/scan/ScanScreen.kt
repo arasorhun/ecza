@@ -2,6 +2,7 @@
 
 package com.eczadolabi.scan
 
+import com.eczadolabi.ui.BigOutlinedButton
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -115,7 +116,7 @@ fun ScanScreen(
         val name = shown.name
         // Ad kesinleşince resim yalnız o adın göründüğü kareden alınır.
         SideEffect { target = if (known != null || fixedName.isNotEmpty()) name else "" }
-        if (picture != null) TextButton({ picture = null; retake++ }) { Text("Resmi yeniden çek") }
+        if (picture != null) BigOutlinedButton("Resmi yeniden çek") { picture = null; retake++ }
         Card(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 picture?.let {
@@ -142,28 +143,26 @@ fun ScanScreen(
             if (known == null && fixedName.isEmpty()) similar(info.name, info.strength) else emptyList()
         }
         if (known == null && fixedName.isEmpty() && (listed.isNotEmpty() || info.alternatives.isNotEmpty())) Column(
-            Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+            Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
         ) {
             if (listed.isNotEmpty()) Text("Bunlardan hangisi?")
             listed.forEach { option ->
-                SuggestionChip(onClick = { picked = option }, label = { Text(option.shortName, maxLines = 2) })
+                BigOutlinedButton(option.shortName) { picked = option }
             }
             if (info.alternatives.isNotEmpty()) {
                 Text("Okunan ad yanlışsa doğrusuna dokunun:")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (listOf(info.name) + info.alternatives).forEach { option ->
-                        SuggestionChip(onClick = { chosen = option }, label = { Text(option) })
-                    }
+                (listOf(info.name) + info.alternatives).forEach { option ->
+                    BigOutlinedButton(option) { chosen = option }
                 }
             }
         }
-        if (picked != null && drug == null) TextButton({ picked = null }) { Text("Listeden seçimi geri al") }
+        if (picked != null && drug == null) BigOutlinedButton("Listeden seçimi geri al") { picked = null }
         Button(
             onClick = { onDone(shown, picture) },
             modifier = Modifier.fillMaxWidth().height(60.dp),
             enabled = name.isNotEmpty() || shown.expiry.isNotEmpty(),
         ) { Text(if (info.stable || known != null) "Tamam, devam et" else "Devam et", style = MaterialTheme.typography.titleMedium) }
-        TextButton(onManual, Modifier.fillMaxWidth()) { Text("Kamerasız, elle yaz") }
+        BigOutlinedButton("Kamerasız, elle yaz", onManual)
     }
 }
 
@@ -236,7 +235,10 @@ private fun Camera(
                                     if (!disposed) {
                                         val lines = text.textBlocks.flatMap { it.lines }.mapNotNull { l ->
                                             l.boundingBox?.let { b ->
-                                                TextLine(l.text, b.left, b.top, b.right, b.bottom, l.angle, l.confidence)
+                                                val c = l.cornerPoints
+                                                val skew = if (c == null || c.size != 4) 0f
+                                                else BoxText.skew(IntArray(4) { c[it].x }, IntArray(4) { c[it].y })
+                                                TextLine(l.text, b.left, b.top, b.right, b.bottom, l.angle, l.confidence, skew)
                                             }
                                         }
                                         val (info, picture) = reader.read(frame, lines, wantedName, retakes)
@@ -314,8 +316,8 @@ private class FrameReader(isListed: (String) -> Boolean) {
         if (wanted.length >= 3 && !BoxText.isLabel(lines.map { it.text })) {
             val line = lines.filter { wanted in BoxText.key(it.text) }.maxByOrNull { it.bottom - it.top }
             if (line != null) {
-                val value = BoxText.score(line, frame.width, frame.height, sharpnessOf(frame, line))
-                if (value > score) {
+                val value = BoxText.pictureScore(line, frame.width, frame.height, sharpnessOf(frame, line))
+                if (BoxText.betterPicture(value, score)) {
                     score = value
                     current = thumbnail(frame, lines)
                 }
@@ -353,11 +355,13 @@ private class FrameReader(isListed: (String) -> Boolean) {
         val y = (top - margin).coerceIn(0, frame.height - 1)
         val w = (right + margin).coerceAtMost(frame.width) - x
         val h = (bottom + margin).coerceAtMost(frame.height) - y
-        val scale = 400f / maxOf(w, h, 1)
-        val square = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)
+        // Yakınlaştırınca yazı okunsun diye karenin elverdiği kadar büyük saklanır.
+        val side = maxOf(w, h).coerceIn(400, 900)
+        val scale = side.toFloat() / maxOf(w, h, 1)
+        val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(square)
         canvas.drawColor(Color.WHITE)
-        val target = RectF((400 - w * scale) / 2, (400 - h * scale) / 2, (400 + w * scale) / 2, (400 + h * scale) / 2)
+        val target = RectF((side - w * scale) / 2, (side - h * scale) / 2, (side + w * scale) / 2, (side + h * scale) / 2)
         canvas.drawBitmap(frame, Rect(x, y, x + w.coerceAtLeast(1), y + h.coerceAtLeast(1)), target, Paint(Paint.FILTER_BITMAP_FLAG))
         return square
     }

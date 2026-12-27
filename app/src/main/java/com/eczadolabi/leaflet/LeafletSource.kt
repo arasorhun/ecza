@@ -16,7 +16,26 @@ class LeafletSource(context: Context) {
     /** Daha önce açılan prospektüs; internet olmadan da gösterilir. */
     fun cached(name: String): File? = prefs.getString(name, null)?.let { File(folder, it) }?.takeIf { it.isFile }
 
-    fun search(name: String): List<Leaflet> {
+    fun search(name: String): List<Leaflet> = retry { searchOnce(name) }
+
+    fun download(name: String, leaflet: Leaflet): File = retry { downloadOnce(name, leaflet) }
+
+    /** Yanlış seçilen prospektüs unutulur, yeniden sorulur. */
+    fun forget(name: String) = prefs.edit().remove(name).apply()
+
+    /** Site ara sıra yanıt vermiyor: üç kez denenir. */
+    private fun <T> retry(block: () -> T): T {
+        repeat(2) {
+            try {
+                return block()
+            } catch (e: IOException) {
+                Thread.sleep(1500)
+            }
+        }
+        return block()
+    }
+
+    private fun searchOnce(name: String): List<Leaflet> {
         val page = connect(PAGE)
         val html = page.text()
         val cookies = page.headerFields.entries.filter { it.key.equals("Set-Cookie", true) }
@@ -56,7 +75,7 @@ class LeafletSource(context: Context) {
     }
 
     /** PDF'i indirir; name altında saklar. */
-    fun download(name: String, leaflet: Leaflet): File {
+    private fun downloadOnce(name: String, leaflet: Leaflet): File {
         val connection = connect(leaflet.url)
         val bytes = connection.bytes()
         if (bytes.size < 4 || String(bytes, 0, 4) != "%PDF") throw IOException("PDF gelmedi")
@@ -69,7 +88,8 @@ class LeafletSource(context: Context) {
 
     private fun connect(address: String) = (URL(address).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000
-        readTimeout = 60_000
+        readTimeout = 30_000
+        setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) EczaDolabim")
     }
 
     private fun HttpURLConnection.bytes(): ByteArray = try {

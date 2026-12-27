@@ -2,12 +2,15 @@ package com.eczadolabi.scan
 
 import com.eczadolabi.search.TurkishSearch
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /** Karedeki bir yazı satırı (dik tutulmuş görüntü koordinatlarında). */
 data class TextLine(
     val text: String,
     val left: Int, val top: Int, val right: Int, val bottom: Int,
     val angle: Float, val confidence: Float,
+    /** Yandan bakış ölçüsü: 0 karşıdan, büyüdükçe eğik. */
+    val skew: Float = 0f,
 )
 
 data class ScanInfo(
@@ -101,6 +104,30 @@ object BoxText {
         val sharp = (sharpness / 400f).coerceIn(0.1f, 1f)
         return size * straight * centered * whole * sharp * line.confidence.coerceIn(0.1f, 1f)
     }
+
+    /** Yazıyı saran dörtgen dikdörtgenden ne kadar uzak? Köşeler: sol üst, sağ üst, sağ alt, sol alt. */
+    fun skew(x: IntArray, y: IntArray): Float {
+        if (x.size != 4 || y.size != 4) return 0f
+        fun length(a: Int, b: Int) = hypot((x[a] - x[b]).toFloat(), (y[a] - y[b]).toFloat())
+        val left = length(0, 3)
+        val right = length(1, 2)
+        val top = length(0, 1)
+        if (left <= 0f || right <= 0f || top <= 0f) return 0f
+        val narrowing = abs(left - right) / maxOf(left, right)
+        val cos = ((x[1] - x[0]) * (x[3] - x[0]) + (y[1] - y[0]) * (y[3] - y[0])) / (top * left)
+        return maxOf(narrowing, abs(cos))
+    }
+
+    /** Kutu resmi için puan: karşıdan, dik ve net kare öne geçer. */
+    fun pictureScore(line: TextLine, width: Int, height: Int, sharpness: Float): Float {
+        val facing = 1f - (line.skew * 2.5f).coerceIn(0f, 0.85f)
+        val upright = (1f - abs(line.angle) / 45f).coerceIn(0.1f, 1f)
+        val clear = (sharpness / 400f).coerceIn(0.1f, 1f)
+        return score(line, width, height, sharpness) * facing * facing * upright * clear
+    }
+
+    /** Eldeki resim yalnız belirgin biçimde daha iyisi gelirse değişir. */
+    fun betterPicture(value: Float, best: Float) = value > best * 1.3f
 
     fun strength(lines: List<String>): String = lines.firstNotNullOfOrNull { STRENGTH.find(it)?.value } ?: ""
 

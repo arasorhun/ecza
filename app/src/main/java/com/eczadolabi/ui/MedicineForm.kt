@@ -149,8 +149,8 @@ fun MedicineForm(
             val saved = medicine?.photo.orEmpty()
             if (picture != null && newPhoto) Image(picture.asImageBitmap(), "Kutu resmi", image)
             else if (saved.isNotEmpty()) Photo(saved, image)
-            if (picture != null && saved.isNotEmpty()) TextButton({ newPhoto = !newPhoto }, Modifier.align(Alignment.CenterHorizontally)) {
-                Text(if (newPhoto) "Eski resim kalsın" else "Yeni çekilen resmi kullan")
+            if (picture != null && saved.isNotEmpty()) BigOutlinedButton(if (newPhoto) "Eski resim kalsın" else "Yeni çekilen resmi kullan") {
+                newPhoto = !newPhoto
             }
             OutlinedButton({ onScan(name) }, Modifier.fillMaxWidth().height(52.dp)) { Text("Kutuyu kamerayla okut") }
             if (notice.isNotEmpty()) Text(notice, color = MaterialTheme.colorScheme.primary)
@@ -166,16 +166,13 @@ fun MedicineForm(
             }
             Field("İlaç adı", name) { name = it; typing = true }
             suggestions.forEach { drug ->
-                SuggestionChip(
-                    onClick = { take(drug, overwrite = true); typing = false },
-                    label = { Text(drug.shortName, maxLines = 2) },
-                )
+                BigOutlinedButton(drug.shortName) { take(drug, overwrite = true); typing = false }
             }
-            if (name.isNotBlank()) TextButton({
+            if (name.isNotBlank()) BigOutlinedButton("Listeden tamamla") {
                 typing = false
                 val listed = boxes.mapNotNull { drugs.db.byBarcode(it.barcode) }.distinctBy { it.shortName }
                 matches = listed.ifEmpty { drugs.db.similar(name, strength) }
-            }) { Text("Listeden tamamla") }
+            }
             Field("Doz (ör. 500 mg)", strength, KeyboardCapitalization.None) { strength = it }
 
             Text("Kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -207,7 +204,7 @@ fun MedicineForm(
                     }) { Icon(Icons.Filled.Delete, "${index + 1}. kutuyu sil") }
                 }
             }
-            OutlinedButton({ boxes = ArrayList(boxes + BoxDraft()) }, Modifier.fillMaxWidth()) { Text("+ Kutu ekle") }
+            BigOutlinedButton("+ Kutu ekle") { boxes = ArrayList(boxes + BoxDraft()) }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FORMS.forEach { option ->
@@ -258,7 +255,7 @@ fun MedicineForm(
                     }
                 }
             },
-            confirmButton = { TextButton({ ask = null }) { Text(if (sameDate) "Hayır, aynı kutu" else "Eskisi kalsın") } },
+            confirmButton = { BigOutlinedButton(if (sameDate) "Hayır, aynı kutu" else "Eskisi kalsın") { ask = null } },
         )
     }
 
@@ -270,14 +267,14 @@ fun MedicineForm(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (list.isEmpty()) Text("İlaç adını kutudaki gibi yazıp yeniden deneyin.")
                     list.forEach { drug ->
-                        OutlinedButton({
+                        BigOutlinedButton(drug.shortName) {
                             matches = null
                             if (differences(drug).isEmpty()) take(drug, overwrite = false) else picked = drug
-                        }, Modifier.fillMaxWidth()) { Text(drug.shortName) }
+                        }
                     }
                 }
             },
-            confirmButton = { TextButton({ matches = null }) { Text("Vazgeç") } },
+            confirmButton = { BigOutlinedButton("Vazgeç") { matches = null } },
         )
     }
 
@@ -286,8 +283,12 @@ fun MedicineForm(
             onDismissRequest = { picked = null },
             title = { Text("Listedeki bilgiler farklı") },
             text = { Text(differences(drug).joinToString("\n")) },
-            confirmButton = { TextButton({ take(drug, overwrite = true); picked = null }) { Text("Listedekini kullan") } },
-            dismissButton = { TextButton({ take(drug, overwrite = false); picked = null }) { Text("Benimkiler kalsın") } },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigButton("Listedekini kullan") { take(drug, overwrite = true); picked = null }
+                    BigOutlinedButton("Benimkiler kalsın") { take(drug, overwrite = false); picked = null }
+                }
+            },
         )
     }
 
@@ -295,8 +296,12 @@ fun MedicineForm(
         onDismissRequest = { confirmDelete = false },
         title = { Text("İlaç silinsin mi?") },
         text = { Text("“${medicine?.name}” ve bütün kutuları dolaptan kaldırılacak.") },
-        confirmButton = { TextButton({ confirmDelete = false; onDelete() }) { Text("Sil") } },
-        dismissButton = { TextButton({ confirmDelete = false }) { Text("Vazgeç") } },
+        confirmButton = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigButton("Evet, sil") { confirmDelete = false; onDelete() }
+                BigOutlinedButton("Vazgeç") { confirmDelete = false }
+            }
+        },
     )
 }
 
