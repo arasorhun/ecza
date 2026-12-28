@@ -140,6 +140,7 @@ fun DetailScreen(
                     Info(Icons.AutoMirrored.Filled.List, "Barkod", barcode)
                     Info(Icons.Filled.DateRange, "SKT", nearest)
                     Info(Icons.Filled.CheckCircle, "Stok", "${item.boxes.size} kutu")
+                    Info(Icons.Filled.Home, "Ev", com.eczadolabi.data.homeName(medicine.home))
                 }
             }
             OutlinedButton(onEdit, Modifier.fillMaxWidth().height(56.dp)) {

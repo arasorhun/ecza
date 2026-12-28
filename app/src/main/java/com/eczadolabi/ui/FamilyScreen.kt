@@ -50,6 +50,7 @@ fun FamilyScreen(me: Profile, vm: PairingViewModel, onBack: () -> Unit) {
         PairScreen(state, vm, canInvite = true)
         DrugCard()
         BackupCard(me)
+        PeopleCard()
     }
 }
 

@@ -18,6 +18,7 @@ data class SyncRecord(
     val deleted: Boolean,
     val photo: String,
     val image: ByteArray? = null,
+    val home: String = "",
 )
 
 /** Bir kutunun ağda ve yedekte taşınan hali. */
@@ -140,9 +141,11 @@ object SyncSession {
         return Have(stamps.associateBy { it.id }, List(count()) { readText() }.toSet())
     }
 
-    private const val BACKUP = "ECZAYEDEK2"
+    private const val BACKUP = "ECZAYEDEK3"
     /** 0.9.0.1 ve öncesi: kullanım kaydı yok. */
     private const val OLD_BACKUP = "ECZAYEDEK1"
+    /** 0.9.0.2: ev bilgisi yok. */
+    private const val NO_HOME_BACKUP = "ECZAYEDEK2"
 
     /** Yedek dosyası: ağdaki kayıt biçiminin aynısı, resimlerle. Aile anahtarı girmez. */
     fun backup(store: SyncStore): ByteArray = write {
@@ -154,8 +157,8 @@ object SyncSession {
     fun readBackup(data: ByteArray): Records = try {
         read(data) {
             val header = readText()
-            if (header != BACKUP && header != OLD_BACKUP) throw IOException("Yedek dosyası değil")
-            readRecords(withIntakes = header == BACKUP)
+            if (header !in listOf(BACKUP, NO_HOME_BACKUP, OLD_BACKUP)) throw IOException("Yedek dosyası değil")
+            readRecords(withIntakes = header != OLD_BACKUP, withHome = header == BACKUP)
         }
     } catch (e: IOException) {
         throw e
@@ -166,7 +169,7 @@ object SyncSession {
     private fun DataOutputStream.writeRecords(all: Records) {
         writeInt(all.medicines.size)
         all.medicines.forEach { r ->
-            listOf(r.id, r.name, r.ingredient, r.strength, r.form, r.manufacturer, r.note, r.updatedBy, r.photo)
+            listOf(r.id, r.name, r.ingredient, r.strength, r.form, r.manufacturer, r.note, r.updatedBy, r.photo, r.home)
                 .forEach { writeText(it) }
             writeLong(r.createdAt); writeLong(r.updatedAt); writeInt(r.version); writeBoolean(r.deleted)
             writeInt(r.image?.size ?: -1)
@@ -184,8 +187,8 @@ object SyncSession {
         }
     }
 
-    private fun DataInputStream.readRecords(withIntakes: Boolean = true) = Records(
-        List(count()) { readMedicine() }, List(count()) { readBox() },
+    private fun DataInputStream.readRecords(withIntakes: Boolean = true, withHome: Boolean = true) = Records(
+        List(count()) { readMedicine(withHome) }, List(count()) { readBox() },
         if (withIntakes) List(count()) { IntakeRecord(readText(), readText(), readText(), readLong(), readBoolean()) } else emptyList(),
     )
 
@@ -194,8 +197,8 @@ object SyncSession {
         return BoxRecord(t[0], t[1], t[2], t[3], t[4], readLong(), readLong(), t[5], readInt(), readBoolean())
     }
 
-    private fun DataInputStream.readMedicine(): SyncRecord {
-        val t = List(9) { readText() }
+    private fun DataInputStream.readMedicine(withHome: Boolean): SyncRecord {
+        val t = List(if (withHome) 10 else 9) { readText() }
         val createdAt = readLong()
         val updatedAt = readLong()
         val version = readInt()
@@ -203,7 +206,7 @@ object SyncSession {
         val size = readInt()
         if (size > available()) throw IOException("Geçersiz veri")
         val image = if (size < 0) null else ByteArray(size).also { readFully(it) }
-        return SyncRecord(t[0], t[1], t[2], t[3], t[4], t[5], t[6], createdAt, updatedAt, t[7], version, deleted, t[8], image)
+        return SyncRecord(t[0], t[1], t[2], t[3], t[4], t[5], t[6], createdAt, updatedAt, t[7], version, deleted, t[8], image, t.getOrElse(9) { "" })
     }
 
     private fun DataInputStream.count(): Int =

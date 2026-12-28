@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import com.eczadolabi.data.BoxDraft
 import com.eczadolabi.data.Item
 import com.eczadolabi.data.MedicineDraft
+import com.eczadolabi.data.homeName
+import com.eczadolabi.data.homes
+import com.eczadolabi.data.storedHome
 import com.eczadolabi.data.ScanMerge
 import com.eczadolabi.data.answer
 import com.eczadolabi.data.mergeScan
@@ -49,9 +52,14 @@ fun MedicineForm(
     onBack: () -> Unit,
     onDelete: (() -> Unit)?,
     onAddTo: (String, List<BoxDraft>) -> Unit,
+    startHome: String = "",
     onSave: (MedicineDraft, Boolean) -> Unit,
 ) {
     val medicine = existing?.medicine
+    var home by rememberSaveable { mutableStateOf(homeName(medicine?.home ?: storedHome(startHome))) }
+    var otherHome by rememberSaveable { mutableStateOf("") }
+    var typingHome by rememberSaveable { mutableStateOf(false) }
+    val chosenHome = if (typingHome && otherHome.isNotBlank()) storedHome(otherHome) else storedHome(home)
     var name by rememberSaveable { mutableStateOf(medicine?.name.orEmpty()) }
     var strength by rememberSaveable { mutableStateOf(medicine?.strength.orEmpty()) }
     var form by rememberSaveable { mutableStateOf(medicine?.form.orEmpty()) }
@@ -125,9 +133,11 @@ fun MedicineForm(
 
     // Yeni eklenen ilaç dolapta zaten varsa ikinci kart açmak yerine kutu eklensin.
     val duplicate = if (existing != null) null else {
+        // Aynı ilaç başka evde ayrı karttır.
+        val here = all.filter { it.medicine.home == chosenHome }
         val barcodes = boxes.map { it.barcode }.filter { it.isNotEmpty() }.toSet()
-        all.firstOrNull { other -> other.boxes.any { it.barcode in barcodes } }
-            ?: all.firstOrNull {
+        here.firstOrNull { other -> other.boxes.any { it.barcode in barcodes } }
+            ?: here.firstOrNull {
                 name.isNotBlank() && BoxText.key(it.medicine.name) == BoxText.key(name) &&
                     BoxText.key(it.medicine.strength) == BoxText.key(strength)
             }
@@ -168,6 +178,19 @@ fun MedicineForm(
                     ) { Text("Ona kutu olarak ekle") }
                 }
             }
+            Text("Hangi evde?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                homes(all.map { it.medicine.home } + storedHome(home)).forEach { option ->
+                    FilterChip(
+                        selected = !typingHome && home == option,
+                        onClick = { home = option; typingHome = false },
+                        label = { Text(option) },
+                        modifier = Modifier.height(48.dp),
+                    )
+                }
+                FilterChip(typingHome, { typingHome = !typingHome }, { Text("Diğer (elle yaz)") }, Modifier.height(48.dp))
+            }
+            if (typingHome) Field("Ev adı (ör. Babam)", otherHome) { otherHome = it.take(30) }
             Field("İlaç adı", name) { name = it; typing = true }
             suggestions.forEach { drug ->
                 BigOutlinedButton(drug.shortName) { take(drug, overwrite = true); typing = false }
@@ -226,7 +249,7 @@ fun MedicineForm(
         }
         Button(
             onClick = {
-                onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, ready(), removed), newPhoto)
+                onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, ready(), removed, chosenHome), newPhoto)
             },
             modifier = Modifier.fillMaxWidth().padding(20.dp).height(60.dp),
             enabled = name.isNotBlank() && valid,

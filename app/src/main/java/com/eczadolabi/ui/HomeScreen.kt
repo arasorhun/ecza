@@ -323,7 +323,7 @@ private fun MedicineCard(item: Item, onClick: () -> Unit) {
                     medicine.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                val details = listOf(medicine.form, "${item.boxes.size} kutu").filter { it.isNotEmpty() }.joinToString(" · ")
+                val details = listOf(medicine.home, medicine.form, "${item.boxes.size} kutu").filter { it.isNotEmpty() }.joinToString(" · ")
                 Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(text, color = if (color == Green) MaterialTheme.colorScheme.onSurfaceVariant else color)
             }

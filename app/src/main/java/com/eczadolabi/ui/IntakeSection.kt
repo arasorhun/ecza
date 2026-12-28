@@ -34,7 +34,11 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
     var message by remember(medicineId) { mutableStateOf("") }
     val history = all.filter { it.medicineId == medicineId && !it.cancelled }
     val me = personName(userName)
-    val people = all.filter { !it.cancelled }.map { personName(it.person) }.distinct().filter { it != me }.sorted()
+    val current = all.filter { !it.cancelled }.map { personName(it.person) }.toSet()
+    // "Aile" ekranından kaldırılan kişi listede kalmasın.
+    val removed = all.filter { it.cancelled && it.medicineId.isEmpty() }.map { personName(it.person) }.toSet() -
+        all.filter { !it.cancelled && it.medicineId.isEmpty() }.map { personName(it.person) }.toSet()
+    val people = (current - removed - me).sorted()
 
     fun take(person: String) {
         val now = System.currentTimeMillis()

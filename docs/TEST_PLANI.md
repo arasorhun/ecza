@@ -127,3 +127,10 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - İki telefona da 0.9.0.2 kur (eski sürümle yeni sürüm eşitlenmez).
 - İki uygulama da açık ve ekran uyanıkken: QR ile katılanın adı "Başkası içti" listesinde görünmeli.
 - Bir telefonda "İçtim": diğerinin geçmişinde görünmeli. "İptal et" de diğerine geçmeli.
+
+## 0.9.0.3 (ev ve kişiler)
+- Güncellemeden önce yedek al. İlaçlar yerinde ve "Benim evim"de görünmeli.
+- İlaç ekle → "Hangi evde?" → "Diğer" → "babam": üstte Tümü / Benim evim / Babam seçimi çıkmalı.
+- Aynı ilacı iki ayrı eve ekle: iki ayrı kart olmalı.
+- Ayarlar → İlaç kullananlar → kişi ekle: "Başkası içti"de görünmeli; kaldırınca çıkmalı.
+- İki telefona da kur: ev ve kişi diğerine geçmeli.

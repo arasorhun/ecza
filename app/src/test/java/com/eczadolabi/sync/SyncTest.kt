@@ -159,6 +159,16 @@ class SyncTest {
         assertEquals(a.intakes, c.intakes)
     }
 
+    @Test fun evBilgisiEslesirVeYedeklenir() {
+        val a = Memory().apply { put("1", "Parol"); items["1"] = items.getValue("1").copy(home = "Babam") }
+        val b = Memory()
+        run(a, b)
+        assertEquals("Babam", b.items.getValue("1").home)
+        val c = Memory()
+        c.apply(SyncSession.readBackup(SyncSession.backup(a)))
+        assertEquals("Babam", c.items.getValue("1").home)
+    }
+
     @Test fun bozukYedekReddedilir() {
         val data = SyncSession.backup(Memory().apply { put("1", "Parol") })
         for (bad in listOf("merhaba".toByteArray(), ByteArray(0), data.copyOf(data.size - 3), ByteArray(64) { -1 })) {

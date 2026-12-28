@@ -18,6 +18,7 @@ data class MedicineDraft(
     val boxes: List<BoxDraft>,
     /** Kullanıcının bu formda sildiği kayıtlı kutular. */
     val removed: List<String> = emptyList(),
+    val home: String = "",
 )
 
 /** İlaç kartı: ilaç ve evdeki kutuları. */
@@ -52,6 +53,7 @@ class MedicineRepository(private val db: AppDatabase) {
             deleted = false,
             photo = newPhoto ?: old?.photo ?: "",
             expiry = "",
+            home = draft.home,
         )
         // Yalnız kutu değiştiyse ilacın sürümü artmasın; karşı telefondaki düzenlemeyi ezmesin.
         val unchanged = old != null &&

@@ -1,5 +1,7 @@
 package com.eczadolabi.ui
 
+import com.eczadolabi.data.homes
+import com.eczadolabi.data.homeName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -49,6 +51,11 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     var leafletFrom by rememberSaveable { mutableStateOf(LIST) }
     var route by rememberSaveable { mutableStateOf(HOME) }
     var query by rememberSaveable { mutableStateOf("") }
+    // Ana sayfa ve listede gösterilen ev; boşsa hepsi.
+    var home by rememberSaveable { mutableStateOf("") }
+    val homeList = homes(items.orEmpty().map { it.medicine.home })
+    val shownHome = if (home in homeList && homeList.size > 1) home else ""
+    val shown = if (shownHome.isEmpty()) items else items?.filter { homeName(it.medicine.home) == shownHome }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     val sync by pairing.sync.collectAsStateWithLifecycle()
 
@@ -69,13 +76,13 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                 }
                 route == LIST -> Tabs(route, { route = it }) {
                     BackHandler { route = HOME }
-                    MedicineList(
-                        items, query, filter,
+                    WithHomes(homeList, shownHome, { home = it }) { MedicineList(
+                        shown, query, filter,
                         onQuery = { query = it },
                         onFilter = { filter = it },
                         onOpen = { detailFrom = LIST; route = DETAIL + it },
                         onLeaflet = { leafletFrom = LIST; route = LEAFLET + it },
-                    )
+                    ) }
                 }
                 route.startsWith(LEAFLET) -> {
                     BackHandler { route = leafletFrom }
@@ -157,6 +164,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                                 detailFrom = HOME
                                 leave(DETAIL + other)
                             },
+                            startHome = shownHome,
                         ) { draft, usePhoto ->
                             cabinet.save(id, draft, usePhoto, me)
                             back()
@@ -164,8 +172,8 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                     }
                 }
                 else -> Tabs(HOME, { route = it }) {
-                    Home(
-                        me, items, sync,
+                    WithHomes(homeList, shownHome, { home = it }) { Home(
+                        me, shown, sync,
                         onAdd = {
                             cabinet.clearScan()
                             forms.removeState(NEW)
@@ -175,10 +183,24 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         onOpen = { detailFrom = HOME; route = DETAIL + it },
                         onList = { filter = it; query = ""; route = LIST },
                         onFamily = { pairing.cancel(); route = FAMILY },
-                    )
+                    ) }
                 }
             }
         }
+    }
+}
+
+/** Birden çok ev varsa üstte ev seçimi. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WithHomes(homes: List<String>, selected: String, onSelect: (String) -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        if (homes.size > 1) FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (listOf("") + homes).forEach { option ->
+                FilterChip(selected == option, { onSelect(option) }, { Text(option.ifEmpty { "Tümü" }) }, Modifier.height(48.dp))
+            }
+        }
+        Box(Modifier.weight(1f)) { content() }
     }
 }
 

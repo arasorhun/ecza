@@ -33,7 +33,7 @@ class RoomStore(context: Context, private val cabinetId: () -> String) : SyncSto
             val image = if (!m.deleted && m.photo.isNotEmpty() && withImage(m.photo) && file.isFile) file.readBytes() else null
             SyncRecord(
                 m.id, m.name, m.ingredient, m.strength, m.form, m.manufacturer, m.note, m.createdAt,
-                m.updatedAt, m.updatedBy, m.version, m.deleted, m.photo, image,
+                m.updatedAt, m.updatedBy, m.version, m.deleted, m.photo, image, m.home,
             )
         }
         val found = ids.mapNotNull { boxes.find(it) }.map { b ->
@@ -56,7 +56,7 @@ class RoomStore(context: Context, private val cabinetId: () -> String) : SyncSto
                 dao.upsert(
                     Medicine(
                         r.id, cabinetId(), r.name, r.ingredient, r.strength, r.form, r.manufacturer, r.note,
-                        r.createdAt, r.updatedAt, r.updatedBy, r.version, r.deleted, photo, "",
+                        r.createdAt, r.updatedAt, r.updatedBy, r.version, r.deleted, photo, "", r.home.take(30),
                     )
                 )
             }

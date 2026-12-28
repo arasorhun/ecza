@@ -27,6 +27,8 @@ data class Medicine(
     val photo: String,
     /** 0.6 ve öncesinden kalan alan; SKT artık kutuda. */
     val expiry: String,
+    /** Bulunduğu ev; boşsa "Benim evim". */
+    val home: String = "",
 )
 
 /** Evdeki tek bir kutu. */
@@ -111,7 +113,7 @@ interface MedicineDao {
 }
 
 // Şema değişirse sürüm artırılır ve Migration yazılır; veri silen geri dönüş kullanılmaz.
-@Database(entities = [Medicine::class, Box::class, Intake::class], version = 4, exportSchema = false)
+@Database(entities = [Medicine::class, Box::class, Intake::class], version = 5, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun medicines(): MedicineDao
     abstract fun boxes(): BoxDao
@@ -149,11 +151,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE medicines ADD COLUMN home TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile private var instance: AppDatabase? = null
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "ecza.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build().also { instance = it }
         }
     }
