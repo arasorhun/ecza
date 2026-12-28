@@ -118,3 +118,7 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 1. Güncelleme sonrası ilaçlar yerinde mi?
 2. "İçtim", "Başkası içti", "İptal et".
 3. Malzemede "İçtim" görünmüyor mu?
+
+## 0.9.0.1
+- "Başkası içti" → "Diğer (elle yaz)" → "ilker" yazıp kaydet: geçmişte ve listede "İlker" görünmeli.
+- Küçük harfle kaydedilmiş eski isimler büyük harfle görünmeli, listede iki kez çıkmamalı.

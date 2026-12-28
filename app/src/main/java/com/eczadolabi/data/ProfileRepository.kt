@@ -36,7 +36,7 @@ class ProfileRepository(private val context: Context) {
 
     suspend fun createProfile(name: String) {
         context.dataStore.edit { p ->
-            p[nameKey] = name.trim().take(30)
+            p[nameKey] = personName(name).take(30)
             if (p[idKey] == null) p[idKey] = UUID.randomUUID().toString()
         }
     }

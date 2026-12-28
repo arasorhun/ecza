@@ -12,8 +12,8 @@ android {
         applicationId = "com.eczadolabi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.9.0"
+        versionCode = 17
+        versionName = "0.9.0.1"
     }
     // Sabit test anahtarı: yeni APK, veriler silinmeden eskisinin üzerine kurulur.
     // Yayın için KULLANILMAZ.

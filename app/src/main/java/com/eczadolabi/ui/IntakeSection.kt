@@ -1,15 +1,20 @@
 package com.eczadolabi.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.eczadolabi.data.db.AppDatabase
 import com.eczadolabi.data.db.Intake
+import com.eczadolabi.data.personName
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,14 +30,16 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
     var other by remember { mutableStateOf("") }
+    var typingName by remember { mutableStateOf(false) }
     var message by remember(medicineId) { mutableStateOf("") }
     val history = all.filter { it.medicineId == medicineId && !it.cancelled }
-    val people = all.map { it.person }.distinct().filter { it != userName }.take(5)
+    val me = personName(userName)
+    val people = all.filter { !it.cancelled }.map { personName(it.person) }.distinct().filter { it != me }.sorted()
 
     fun take(person: String) {
         val now = System.currentTimeMillis()
         // Yanlışlıkla iki kez basmaya karşı.
-        if (history.any { it.person == person && now - it.takenAt < 60_000 }) {
+        if (history.any { personName(it.person) == person && now - it.takenAt < 60_000 }) {
             message = "$person için az önce kaydedildi."
             return
         }
@@ -41,10 +48,10 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
     }
 
     if (allExpired) Text("Dikkat: kayıtlı kutuların tarihi geçmiş.", color = MaterialTheme.colorScheme.error)
-    Button({ take(userName) }, Modifier.fillMaxWidth().height(72.dp), shape = MaterialTheme.shapes.medium) {
+    Button({ take(me) }, Modifier.fillMaxWidth().height(72.dp), shape = MaterialTheme.shapes.medium) {
         Text("✓ İçtim", style = MaterialTheme.typography.headlineSmall)
     }
-    BigOutlinedButton("Başkası içti") { other = ""; asking = true }
+    BigOutlinedButton("Başkası içti") { other = ""; typingName = people.isEmpty(); asking = true }
     if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
 
     if (history.isNotEmpty()) {
@@ -53,7 +60,7 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
         history.take(5).forEach { intake ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(intake.person, fontWeight = FontWeight.Bold)
+                    Text(personName(intake.person), fontWeight = FontWeight.Bold)
                     Text(format.format(Date(intake.takenAt)))
                 }
                 OutlinedButton({ message = ""; scope.launch { dao.upsert(intake.copy(cancelled = true)) } }, Modifier.height(52.dp)) {
@@ -67,10 +74,14 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
         onDismissRequest = { asking = false },
         title = { Text("Kim içti?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 people.forEach { person -> BigOutlinedButton(person) { asking = false; take(person) } }
-                OutlinedTextField(other, { other = it.take(30) }, label = { Text("Başka bir isim") }, singleLine = true)
-                if (other.isNotBlank()) BigButton("Kaydet") { asking = false; take(other.trim()) }
+                if (!typingName) BigOutlinedButton("Diğer (elle yaz)") { typingName = true }
+                else {
+                    OutlinedTextField(other, { other = it.take(30) }, label = { Text("İsim") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words))
+                    if (other.isNotBlank()) BigButton("Kaydet") { asking = false; take(personName(other)) }
+                }
             }
         },
         confirmButton = { BigOutlinedButton("Vazgeç") { asking = false } },
