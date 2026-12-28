@@ -46,6 +46,25 @@ data class Box(
     val deleted: Boolean,
 )
 
+/** "İçtim" kaydı. Silinmez, iptal edilir. */
+@Entity(tableName = "intakes")
+data class Intake(
+    @PrimaryKey val id: String,
+    val medicineId: String,
+    val person: String,
+    val takenAt: Long,
+    val cancelled: Boolean,
+)
+
+@Dao
+interface IntakeDao {
+    @Query("SELECT * FROM intakes ORDER BY takenAt DESC")
+    fun observeAll(): Flow<List<Intake>>
+
+    @Upsert
+    suspend fun upsert(intake: Intake)
+}
+
 @Dao
 interface BoxDao {
     @Query("SELECT * FROM boxes")
@@ -86,10 +105,11 @@ interface MedicineDao {
 }
 
 // Şema değişirse sürüm artırılır ve Migration yazılır; veri silen geri dönüş kullanılmaz.
-@Database(entities = [Medicine::class, Box::class], version = 3, exportSchema = false)
+@Database(entities = [Medicine::class, Box::class, Intake::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun medicines(): MedicineDao
     abstract fun boxes(): BoxDao
+    abstract fun intakes(): IntakeDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -114,11 +134,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS intakes (id TEXT NOT NULL, medicineId TEXT NOT NULL, person TEXT NOT NULL, " +
+                        "takenAt INTEGER NOT NULL, cancelled INTEGER NOT NULL, PRIMARY KEY(id))"
+                )
+            }
+        }
+
         @Volatile private var instance: AppDatabase? = null
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "ecza.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }

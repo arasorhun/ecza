@@ -39,6 +39,7 @@ import java.time.LocalDate
 @Composable
 fun DetailScreen(
     item: Item,
+    userName: String,
     scan: ScanInfo?,
     lookup: (String) -> Drug?,
     onScanUsed: () -> Unit,
@@ -103,6 +104,11 @@ fun DetailScreen(
                     medicine.ingredient, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // Flaster gibi malzemeler içilmez.
+            if (medicine.form != BoxText.SUPPLY) IntakeSection(
+                medicine.id, userName,
+                allExpired = item.boxes.isNotEmpty() && item.boxes.all { expiryState(it.expiry, LocalDate.now()) == ExpiryState.PAST },
+            )
             // Flaster gibi malzemelerin prospektüsü yoktur.
             if (medicine.form != BoxText.SUPPLY) Button(
                 { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },

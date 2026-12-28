@@ -88,7 +88,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                     val item = items?.firstOrNull { it.medicine.id == id }
                     val drugs = remember { DrugRepository.get(context) }
                     if (item != null) DetailScreen(
-                        item, cabinet.scan,
+                        item, me.name, cabinet.scan,
                         lookup = { drugs.db.byBarcode(it) },
                         onScanUsed = { cabinet.clearScan() },
                         onBack = back,

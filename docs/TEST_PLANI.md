@@ -113,3 +113,8 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 1. "Resmi ben çekeyim" (kutu masada): arka plan siliniyor mu? İlk denemede "silinemedi" derse internet açıkken yeniden.
 2. Kutu eldeyken: el de kalıyor mu?
 3. Liste ve detayda mavi zemin kalktı mı?
+
+## 0.9.0 (kayıtlar henüz eşitlenmez ve yedeğe girmez)
+1. Güncelleme sonrası ilaçlar yerinde mi?
+2. "İçtim", "Başkası içti", "İptal et".
+3. Malzemede "İçtim" görünmüyor mu?
