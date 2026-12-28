@@ -122,3 +122,8 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 ## 0.9.0.1
 - "Başkası içti" → "Diğer (elle yaz)" → "ilker" yazıp kaydet: geçmişte ve listede "İlker" görünmeli.
 - Küçük harfle kaydedilmiş eski isimler büyük harfle görünmeli, listede iki kez çıkmamalı.
+
+## 0.9.0.2
+- İki telefona da 0.9.0.2 kur (eski sürümle yeni sürüm eşitlenmez).
+- İki uygulama da açık ve ekran uyanıkken: QR ile katılanın adı "Başkası içti" listesinde görünmeli.
+- Bir telefonda "İçtim": diğerinin geçmişinde görünmeli. "İptal et" de diğerine geçmeli.

@@ -61,6 +61,12 @@ interface IntakeDao {
     @Query("SELECT * FROM intakes ORDER BY takenAt DESC")
     fun observeAll(): Flow<List<Intake>>
 
+    @Query("SELECT * FROM intakes")
+    suspend fun all(): List<Intake>
+
+    @Query("SELECT * FROM intakes WHERE id = :id")
+    suspend fun find(id: String): Intake?
+
     @Upsert
     suspend fun upsert(intake: Intake)
 }

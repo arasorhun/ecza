@@ -16,6 +16,8 @@ import android.os.SystemClock
 import com.eczadolabi.data.Profile
 import com.eczadolabi.data.ProfileRepository
 import com.eczadolabi.data.db.AppDatabase
+import com.eczadolabi.data.db.Intake
+import com.eczadolabi.data.personName
 import com.eczadolabi.pairing.Invite
 import com.eczadolabi.pairing.InviteGate
 import kotlinx.coroutines.*
@@ -110,21 +112,33 @@ class SyncEngine private constructor(private val context: Context) {
             profiles.profile.collect {
                 val changed = me?.key != it?.key
                 me = it
+                if (it != null && it.cabinetId.isNotEmpty()) saveOwnName(it)
                 if (changed && visible) restart()
             }
         }
         scope.launch {
             val database = AppDatabase.get(context)
-            combine(database.medicines().observeAll(), database.boxes().observeAll()) { medicines, boxes ->
+            combine(
+                database.medicines().observeAll(), database.boxes().observeAll(), database.intakes().observeAll(),
+            ) { medicines, boxes, intakes ->
                 digest(
                     medicines.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) } +
-                        boxes.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) }
+                        boxes.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) } +
+                        intakes.map { intakeStamp(it.id, it.takenAt, it.cancelled) }
                 )
             }.collect {
                 digest = it
                 announce()
             }
         }
+    }
+
+    /** Bu telefondaki kişi, ailedeki diğer telefonların "Başkası içti" listesinde görünsün. */
+    private suspend fun saveOwnName(profile: Profile) {
+        val dao = AppDatabase.get(context).intakes()
+        val id = "kisi-${profile.deviceId}"
+        val name = personName(profile.name)
+        if (dao.find(id)?.person != name) dao.upsert(Intake(id, "", name, System.currentTimeMillis(), false))
     }
 
     fun onVisible() {

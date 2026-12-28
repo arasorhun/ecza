@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import com.eczadolabi.data.PhotoStore
 import com.eczadolabi.data.db.AppDatabase
 import com.eczadolabi.data.db.Box
+import com.eczadolabi.data.db.Intake
 import com.eczadolabi.data.db.Medicine
 import kotlinx.coroutines.runBlocking
 
@@ -13,11 +14,13 @@ class RoomStore(context: Context, private val cabinetId: () -> String) : SyncSto
     private val db = AppDatabase.get(context)
     private val dao = db.medicines()
     private val boxes = db.boxes()
+    private val intakes = db.intakes()
     private val photos = PhotoStore(context)
     private val safeName = Regex("""[0-9a-f\-]{36}\.jpg""")
 
     override fun stamps(): List<Stamp> = runBlocking {
-        dao.all().map { it.stamp() } + boxes.all().map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) }
+        dao.all().map { it.stamp() } + boxes.all().map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) } +
+            intakes.all().map { intakeStamp(it.id, it.takenAt, it.cancelled) }
     }
 
     override fun photos(): Set<String> = runBlocking {
@@ -39,7 +42,8 @@ class RoomStore(context: Context, private val cabinetId: () -> String) : SyncSto
                 b.updatedBy, b.version, b.deleted,
             )
         }
-        Records(medicines, found)
+        val taken = ids.mapNotNull { intakes.find(it) }.map { IntakeRecord(it.id, it.medicineId, it.person, it.takenAt, it.cancelled) }
+        Records(medicines, found, taken)
     }
 
     override fun apply(records: Records) = runBlocking {
@@ -65,6 +69,11 @@ class RoomStore(context: Context, private val cabinetId: () -> String) : SyncSto
                         b.updatedBy, b.version, b.deleted,
                     )
                 )
+            }
+            for (i in records.intakes) {
+                val old = intakes.find(i.id)?.let { intakeStamp(it.id, it.takenAt, it.cancelled) }
+                if (!i.stamp.isNewerThan(old)) continue
+                intakes.upsert(Intake(i.id, i.medicineId, i.person, i.takenAt, i.cancelled))
             }
         }
     }

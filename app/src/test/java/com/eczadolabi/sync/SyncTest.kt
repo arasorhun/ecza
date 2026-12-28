@@ -18,14 +18,18 @@ private class Memory(
         boxes[id] = BoxRecord(id, medicine, expiry, "869", "s", 1, 1, "a", version, deleted)
     }
 
-    @Synchronized override fun stamps() = items.values.map { it.stamp } + boxes.values.map { it.stamp }
+    val intakes = mutableMapOf<String, IntakeRecord>()
+
+    @Synchronized override fun stamps() = items.values.map { it.stamp } + boxes.values.map { it.stamp } + intakes.values.map { it.stamp }
     @Synchronized override fun photos() = files.keys.toSet()
     @Synchronized override fun records(ids: List<String>, withImage: (String) -> Boolean) = Records(
         ids.mapNotNull { items[it] }.map { r -> r.copy(image = files[r.photo]?.takeIf { withImage(r.photo) }) },
         ids.mapNotNull { boxes[it] },
+        ids.mapNotNull { intakes[it] },
     )
 
     @Synchronized override fun apply(records: Records) {
+        records.intakes.forEach { if (it.stamp.isNewerThan(intakes[it.id]?.stamp)) intakes[it.id] = it }
         for (r in records.medicines) {
             if (!r.stamp.isNewerThan(items[r.id]?.stamp)) continue
             r.image?.let { files[r.photo] = it }
@@ -138,6 +142,21 @@ class SyncTest {
         assertEquals(a.items, b.items)
         assertEquals(a.boxes, b.boxes)
         assertArrayEquals(byteArrayOf(1, 2, 3), b.files["p.jpg"])
+    }
+
+    @Test fun kullanimKayitlariEslesirVeIptalKazanir() {
+        val a = Memory().apply { intakes["i1"] = IntakeRecord("i1", "1", "İlker", 5, true) }
+        val b = Memory().apply {
+            intakes["i1"] = IntakeRecord("i1", "1", "İlker", 5, false)
+            intakes["i2"] = IntakeRecord("i2", "1", "Ayşe", 6, false)
+        }
+        run(a, b)
+        assertEquals(a.intakes, b.intakes)
+        assertEquals(2, a.intakes.size)
+        assertTrue(b.intakes.getValue("i1").cancelled)
+        val c = Memory()
+        c.apply(SyncSession.readBackup(SyncSession.backup(a)))
+        assertEquals(a.intakes, c.intakes)
     }
 
     @Test fun bozukYedekReddedilir() {
