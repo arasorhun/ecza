@@ -56,14 +56,14 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     val homeList = homes(items.orEmpty().map { it.medicine.home } + rememberAddedHomes())
     var choosingHome by remember { mutableStateOf(false) }
     if (choosingHome) HomesDialog({ home = it }) { choosingHome = false }
+    val shownHome = if (home in homeList && homeList.size > 1) home else ""
+    val shown = if (shownHome.isEmpty()) items else items?.filter { homeName(it.medicine.home) == shownHome }
     val homeCard: @Composable () -> Unit = {
         HomeSelector(
             shownHome.ifEmpty { if (homeList.size > 1) "Tüm dolaplar" else homeList.first() },
             shown.orEmpty().count { it.medicine.form != com.eczadolabi.scan.BoxText.SUPPLY },
         ) { choosingHome = true }
     }
-    val shownHome = if (home in homeList && homeList.size > 1) home else ""
-    val shown = if (shownHome.isEmpty()) items else items?.filter { homeName(it.medicine.home) == shownHome }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     val sync by pairing.sync.collectAsStateWithLifecycle()
 
