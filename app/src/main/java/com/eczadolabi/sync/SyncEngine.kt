@@ -53,7 +53,7 @@ sealed interface JoinResult {
 }
 
 /**
- * Uygulama ekrandayken çalışır. Aynı ailedeki telefonları Wi-Fi'de ve Bluetooth'ta arar,
+ * Uygulama ekrandayken, açıksa arka planda da çalışır. Aynı ailedeki telefonları Wi-Fi'de ve Bluetooth'ta arar,
  * verisi farklı olanla eşitlenir. Aile üyesi ekleme ve katılma da buradan geçer.
  */
 class SyncEngine private constructor(private val context: Context) {
@@ -75,6 +75,10 @@ class SyncEngine private constructor(private val context: Context) {
     val status = _status.asStateFlow()
 
     private var visible = false
+    /** Uygulama arkadayken de eşitle (bildirimli hizmetle). Ayarlardan kapatılabilir. */
+    var background = prefs.getBoolean("background", true)
+        private set
+    private val running get() = visible || background
     /** Katılma sürerken radyolar yeniden başlatılmaz; bağlantı kopmasın. */
     private var joining = false
     private var server: LanServer? = null
@@ -103,7 +107,7 @@ class SyncEngine private constructor(private val context: Context) {
             object : BroadcastReceiver() {
                 override fun onReceive(c: Context, intent: Intent) {
                     val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)
-                    if (visible && (state == BluetoothAdapter.STATE_ON || state == BluetoothAdapter.STATE_OFF)) restart()
+                    if (running && (state == BluetoothAdapter.STATE_ON || state == BluetoothAdapter.STATE_OFF)) restart()
                 }
             },
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
@@ -113,7 +117,8 @@ class SyncEngine private constructor(private val context: Context) {
                 val changed = me?.key != it?.key
                 me = it
                 if (it != null && it.cabinetId.isNotEmpty()) saveOwnName(it)
-                if (changed && visible) restart()
+                if (changed && running) restart()
+                if (changed) ensureService()
             }
         }
         scope.launch {
@@ -144,6 +149,7 @@ class SyncEngine private constructor(private val context: Context) {
     fun onVisible() {
         visible = true
         restart()
+        ensureService()
     }
 
     fun onResume() {
@@ -152,14 +158,32 @@ class SyncEngine private constructor(private val context: Context) {
 
     fun onHidden() {
         visible = false
-        stop()
+        // Arka planda eşitleme açıksa ve aile kuruluysa çalışmayı sürdür.
+        if (!background || me?.key.isNullOrEmpty()) stop()
+    }
+
+    fun enableBackground(on: Boolean) {
+        background = on
+        prefs.edit().putBoolean("background", on).apply()
+        if (on) ensureService() else context.stopService(Intent(context, SyncService::class.java))
+    }
+
+    /** Sistem hizmeti yeniden başlattığında. */
+    fun onServiceStarted() {
+        if (!visible && server == null) restart()
+    }
+
+    /** Hizmet yalnız uygulama ekrandayken başlatılabilir (Android kuralı). */
+    private fun ensureService() {
+        if (!background || !visible || me?.key.isNullOrEmpty()) return
+        runCatching { context.startForegroundService(Intent(context, SyncService::class.java)) }
     }
 
     /** İzin ya da Bluetooth durumu değiştiğinde de çağrılır. */
     fun restart() {
         if (joining) return
         stop()
-        if (!visible) return
+        if (!running) return
         server = runCatching { LanServer(::serve) }.getOrNull()
         radio = runCatching { BeaconRadio(::onBeacon) }.getOrNull()
         multicast = context.getSystemService(WifiManager::class.java)

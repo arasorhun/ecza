@@ -4,7 +4,6 @@ package com.eczadolabi.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
@@ -28,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -77,7 +78,7 @@ fun Home(
     onOpen: (String) -> Unit,
     onList: (Filter) -> Unit,
     onFamily: () -> Unit,
-    onHomes: () -> Unit,
+    homeCard: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val drugStatus by remember { DrugRepository.get(context) }.status.collectAsStateWithLifecycle()
@@ -95,10 +96,8 @@ fun Home(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Merhaba, ${me.name}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    // Ada dokununca dolaplar listelenir.
                     Text(
-                        "${me.cabinetName} ▾", Modifier.clickable(onClickLabel = "Dolaplar", onClick = onHomes),
-                        style = MaterialTheme.typography.headlineMedium,
+                        me.cabinetName, style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -110,6 +109,7 @@ fun Home(
             )
             if (drugStatus.broken.isNotEmpty()) BrokenNotice(drugStatus)
         }
+        item { homeCard() }
         item {
             Card(
                 onClick = { onList(Filter.ALL) },
@@ -154,6 +154,27 @@ fun Home(
     }
 }
 
+/** Gösterilen dolap; dokununca liste açılır. */
+@Composable
+fun HomeSelector(name: String, count: Int, onClick: () -> Unit) {
+    Card(
+        onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = DeepBlue, contentColor = Color.White),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(MaterialTheme.shapes.medium).background(BrightBlue), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Home, null, Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("$count ilaç")
+            }
+            Icon(Icons.Filled.KeyboardArrowDown, "Dolap değiştir", Modifier.size(32.dp))
+        }
+    }
+}
+
 /** İki renkli hap işareti. */
 @Composable
 fun PillMark(modifier: Modifier, first: Color = Color.White, second: Color = Color(0xFFA9CBFF)) {
@@ -194,6 +215,7 @@ fun MedicineList(
     onFilter: (Filter) -> Unit,
     onOpen: (String) -> Unit,
     onLeaflet: (String) -> Unit,
+    homeCard: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val drugs = remember { DrugRepository.get(context) }
@@ -226,6 +248,7 @@ fun MedicineList(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { Text("İlaçlarım", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold) }
+        item { homeCard() }
         item {
             OutlinedTextField(
                 query, onQuery, Modifier.fillMaxWidth(),

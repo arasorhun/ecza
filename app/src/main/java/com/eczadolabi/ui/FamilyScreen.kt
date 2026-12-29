@@ -102,11 +102,8 @@ private fun SyncCard(me: Profile, vm: PairingViewModel) {
             Text("Wi-Fi: " + if (sync.wifi) "açık" else "ağ yok")
             Text("Bluetooth: " + if (sync.bluetooth) "açık" else "kullanılmıyor")
             Text(syncText(sync), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                "İki telefonda da uygulama açıkken kendiliğinden eşitlenir.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Text("Telefonlar yan yanayken ya da aynı Wi-Fi'deyken kendiliğinden eşitlenir.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BackgroundSyncSwitch()
             if (!sync.bluetooth) TextButton({ permissions.launch(nearbyPermissions()) }) { Text("Bluetooth ile de eşitle") }
         }
     }

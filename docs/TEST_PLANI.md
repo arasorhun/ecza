@@ -139,3 +139,10 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - Ana sayfada dolap adına (▾) dokun: ev listesi ve "Yeni dolap ekle" çıkmalı.
 - Ayarlar → Evler: ev ekle; boş evi kaldır. İlaç olan evde "Kaldır" olmamalı.
 - İki telefona da kur: boş ev diğerine geçmeli, "Başkası içti"de ev adı görünmemeli.
+
+## 0.9.0.5
+- Ana sayfa ve listede lacivert dolap kartı; dokununca dolap listesi açılmalı.
+- Bildirim iznine "İzin ver". Sessiz "Ecza Dolabım" bildirimi görünmeli.
+- A telefonu açık, B arkada: A'da "İçtim"; birkaç dakika sonra B'de görünmeli.
+- İkisi de kilitli / arkada: ne kadar sürede geçtiği not edilsin.
+- Ayarlar'dan "Arka planda eşitle" kapatılınca bildirim kalkmalı.

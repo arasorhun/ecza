@@ -56,6 +56,12 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     val homeList = homes(items.orEmpty().map { it.medicine.home } + rememberAddedHomes())
     var choosingHome by remember { mutableStateOf(false) }
     if (choosingHome) HomesDialog({ home = it }) { choosingHome = false }
+    val homeCard: @Composable () -> Unit = {
+        HomeSelector(
+            shownHome.ifEmpty { if (homeList.size > 1) "Tüm dolaplar" else homeList.first() },
+            shown.orEmpty().count { it.medicine.form != com.eczadolabi.scan.BoxText.SUPPLY },
+        ) { choosingHome = true }
+    }
     val shownHome = if (home in homeList && homeList.size > 1) home else ""
     val shown = if (shownHome.isEmpty()) items else items?.filter { homeName(it.medicine.home) == shownHome }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
@@ -66,6 +72,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
             val me = profileState.profile
             val context = LocalContext.current
             if (me != null && me.cabinetId.isNotEmpty()) UpdateQuestion()
+            if (me != null && me.key.isNotEmpty()) NotificationQuestion()
             when {
                 !profileState.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 me == null -> Welcome(
@@ -78,13 +85,14 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                 }
                 route == LIST -> Tabs(route, { route = it }) {
                     BackHandler { route = HOME }
-                    WithHomes(homeList, shownHome, { home = it }) { MedicineList(
+                    MedicineList(
                         shown, query, filter,
                         onQuery = { query = it },
                         onFilter = { filter = it },
                         onOpen = { detailFrom = LIST; route = DETAIL + it },
                         onLeaflet = { leafletFrom = LIST; route = LEAFLET + it },
-                    ) }
+                        homeCard = homeCard,
+                    )
                 }
                 route.startsWith(LEAFLET) -> {
                     BackHandler { route = leafletFrom }
@@ -174,7 +182,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                     }
                 }
                 else -> Tabs(HOME, { route = it }) {
-                    WithHomes(homeList, shownHome, { home = it }) { Home(
+                    Home(
                         me, shown, sync,
                         onAdd = {
                             cabinet.clearScan()
@@ -185,25 +193,11 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         onOpen = { detailFrom = HOME; route = DETAIL + it },
                         onList = { filter = it; query = ""; route = LIST },
                         onFamily = { pairing.cancel(); route = FAMILY },
-                        onHomes = { choosingHome = true },
-                    ) }
+                        homeCard = homeCard,
+                    )
                 }
             }
         }
-    }
-}
-
-/** Birden çok ev varsa üstte ev seçimi. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WithHomes(homes: List<String>, selected: String, onSelect: (String) -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        if (homes.size > 1) FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (listOf("") + homes).forEach { option ->
-                FilterChip(selected == option, { onSelect(option) }, { Text(option.ifEmpty { "Tümü" }) }, Modifier.height(48.dp))
-            }
-        }
-        Box(Modifier.weight(1f)) { content() }
     }
 }
 

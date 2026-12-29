@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         setContent { EczaTheme { App(viewModel, cabinet) } }
     }
 
-    // Eşitleme yalnız uygulama ekrandayken çalışır.
+    // Arka planda eşitleme kapalıysa yalnız uygulama ekrandayken çalışır.
     override fun onStart() {
         super.onStart()
         SyncEngine.get(this).onVisible()
