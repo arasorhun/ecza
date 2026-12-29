@@ -53,7 +53,9 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     var query by rememberSaveable { mutableStateOf("") }
     // Ana sayfa ve listede gösterilen ev; boşsa hepsi.
     var home by rememberSaveable { mutableStateOf("") }
-    val homeList = homes(items.orEmpty().map { it.medicine.home })
+    val homeList = homes(items.orEmpty().map { it.medicine.home } + rememberAddedHomes())
+    var choosingHome by remember { mutableStateOf(false) }
+    if (choosingHome) HomesDialog({ home = it }) { choosingHome = false }
     val shownHome = if (home in homeList && homeList.size > 1) home else ""
     val shown = if (shownHome.isEmpty()) items else items?.filter { homeName(it.medicine.home) == shownHome }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
@@ -183,6 +185,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         onOpen = { detailFrom = HOME; route = DETAIL + it },
                         onList = { filter = it; query = ""; route = LIST },
                         onFamily = { pairing.cancel(); route = FAMILY },
+                        onHomes = { choosingHome = true },
                     ) }
                 }
             }

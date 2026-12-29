@@ -57,6 +57,7 @@ fun MedicineForm(
 ) {
     val medicine = existing?.medicine
     var home by rememberSaveable { mutableStateOf(homeName(medicine?.home ?: storedHome(startHome))) }
+    val addedHomes = rememberAddedHomes()
     var otherHome by rememberSaveable { mutableStateOf("") }
     var typingHome by rememberSaveable { mutableStateOf(false) }
     val chosenHome = if (typingHome && otherHome.isNotBlank()) storedHome(otherHome) else storedHome(home)
@@ -180,7 +181,7 @@ fun MedicineForm(
             }
             Text("Hangi evde?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                homes(all.map { it.medicine.home } + storedHome(home)).forEach { option ->
+                homes(all.map { it.medicine.home } + addedHomes + storedHome(home)).forEach { option ->
                     FilterChip(
                         selected = !typingHome && home == option,
                         onClick = { home = option; typingHome = false },

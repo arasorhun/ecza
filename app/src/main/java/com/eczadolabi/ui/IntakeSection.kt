@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.eczadolabi.data.db.AppDatabase
 import com.eczadolabi.data.db.Intake
 import com.eczadolabi.data.personName
+import com.eczadolabi.data.HOME_MARK
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,7 +35,7 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
     var message by remember(medicineId) { mutableStateOf("") }
     val history = all.filter { it.medicineId == medicineId && !it.cancelled }
     val me = personName(userName)
-    val current = all.filter { !it.cancelled }.map { personName(it.person) }.toSet()
+    val current = all.filter { !it.cancelled && it.medicineId != HOME_MARK }.map { personName(it.person) }.toSet()
     // "Aile" ekranından kaldırılan kişi listede kalmasın.
     val removed = all.filter { it.cancelled && it.medicineId.isEmpty() }.map { personName(it.person) }.toSet() -
         all.filter { !it.cancelled && it.medicineId.isEmpty() }.map { personName(it.person) }.toSet()

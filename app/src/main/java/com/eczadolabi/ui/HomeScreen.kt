@@ -4,6 +4,7 @@ package com.eczadolabi.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
@@ -76,6 +77,7 @@ fun Home(
     onOpen: (String) -> Unit,
     onList: (Filter) -> Unit,
     onFamily: () -> Unit,
+    onHomes: () -> Unit,
 ) {
     val context = LocalContext.current
     val drugStatus by remember { DrugRepository.get(context) }.status.collectAsStateWithLifecycle()
@@ -93,8 +95,10 @@ fun Home(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Merhaba, ${me.name}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Ada dokununca dolaplar listelenir.
                     Text(
-                        me.cabinetName, style = MaterialTheme.typography.headlineMedium,
+                        "${me.cabinetName} ▾", Modifier.clickable(onClickLabel = "Dolaplar", onClick = onHomes),
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
                     )
                 }

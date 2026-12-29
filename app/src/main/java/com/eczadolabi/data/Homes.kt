@@ -2,6 +2,9 @@ package com.eczadolabi.data
 
 const val MY_HOME = "Benim evim"
 
+/** Elle eklenen ev de "kullanım kaydı" tablosunda tutulur; böylece eşitlenir ve yedeklenir. */
+const val HOME_MARK = "@ev"
+
 /** Kayıtta boş tutulan ev "Benim evim"dir. */
 fun homeName(stored: String): String = stored.ifEmpty { MY_HOME }
 

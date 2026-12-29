@@ -134,3 +134,8 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - Aynı ilacı iki ayrı eve ekle: iki ayrı kart olmalı.
 - Ayarlar → İlaç kullananlar → kişi ekle: "Başkası içti"de görünmeli; kaldırınca çıkmalı.
 - İki telefona da kur: ev ve kişi diğerine geçmeli.
+
+## 0.9.0.4 (ev ekleme)
+- Ana sayfada dolap adına (▾) dokun: ev listesi ve "Yeni dolap ekle" çıkmalı.
+- Ayarlar → Evler: ev ekle; boş evi kaldır. İlaç olan evde "Kaldır" olmamalı.
+- İki telefona da kur: boş ev diğerine geçmeli, "Başkası içti"de ev adı görünmemeli.
