@@ -146,3 +146,9 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - A telefonu açık, B arkada: A'da "İçtim"; birkaç dakika sonra B'de görünmeli.
 - İkisi de kilitli / arkada: ne kadar sürede geçtiği not edilsin.
 - Ayarlar'dan "Arka planda eşitle" kapatılınca bildirim kalkmalı.
+
+## 0.9.0.6
+- İlk açılışta izin penceresi: Devam → İzin ver → İzin ver.
+- Ayarlar → Eşitleme: eksik izin düğmeleri doğru ekrana götürmeli; tamamlanınca "✓ Gerekli izinler tamam".
+- B'de uygulamayı son kullanılanlardan silip A'da "İçtim": B'de bildirim duruyor mu, kayıt geçiyor mu (15 dakikaya kadar).
+- B'yi yeniden başlat, uygulamayı açma: bildirim kendiliğinden gelmeli.

@@ -72,7 +72,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
             val me = profileState.profile
             val context = LocalContext.current
             if (me != null && me.cabinetId.isNotEmpty()) UpdateQuestion()
-            if (me != null && me.key.isNotEmpty()) NotificationQuestion()
+            if (me != null && me.key.isNotEmpty()) BackgroundSetup()
             when {
                 !profileState.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 me == null -> Welcome(

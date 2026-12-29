@@ -118,6 +118,8 @@ class SyncEngine private constructor(private val context: Context) {
                 me = it
                 if (it != null && it.cabinetId.isNotEmpty()) saveOwnName(it)
                 if (changed && running) restart()
+                // Telefon açılışında veritabanına bakmadan karar verebilmek için.
+                if (it != null) prefs.edit().putBoolean("paired", it.key.isNotEmpty()).apply()
                 if (changed) ensureService()
             }
         }
@@ -165,7 +167,10 @@ class SyncEngine private constructor(private val context: Context) {
     fun enableBackground(on: Boolean) {
         background = on
         prefs.edit().putBoolean("background", on).apply()
-        if (on) ensureService() else context.stopService(Intent(context, SyncService::class.java))
+        if (on) ensureService() else {
+            SyncRestart.cancel(context)
+            context.stopService(Intent(context, SyncService::class.java))
+        }
     }
 
     /** Sistem hizmeti yeniden başlattığında. */
@@ -177,6 +182,7 @@ class SyncEngine private constructor(private val context: Context) {
     private fun ensureService() {
         if (!background || !visible || me?.key.isNullOrEmpty()) return
         runCatching { context.startForegroundService(Intent(context, SyncService::class.java)) }
+        SyncRestart.schedule(context)
     }
 
     /** İzin ya da Bluetooth durumu değiştiğinde de çağrılır. */
