@@ -8,6 +8,10 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import com.eczadolabi.course.Reminders
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** Sistem uygulamayı kapattıysa eşitleme hizmetini yeniden başlatır. */
 object SyncRestart {
@@ -51,6 +55,15 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             SyncRestart.start(context)
+            val pending = goAsync()
+            val app = context.applicationContext
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    Reminders.schedule(app)
+                } finally {
+                    pending.finish()
+                }
+            }
         }
     }
 }

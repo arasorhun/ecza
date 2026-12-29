@@ -19,16 +19,19 @@ private class Memory(
     }
 
     val intakes = mutableMapOf<String, IntakeRecord>()
+    val courses = mutableMapOf<String, CourseRecord>()
 
-    @Synchronized override fun stamps() = items.values.map { it.stamp } + boxes.values.map { it.stamp } + intakes.values.map { it.stamp }
+    @Synchronized override fun stamps() = items.values.map { it.stamp } + boxes.values.map { it.stamp } + intakes.values.map { it.stamp } + courses.values.map { it.stamp }
     @Synchronized override fun photos() = files.keys.toSet()
     @Synchronized override fun records(ids: List<String>, withImage: (String) -> Boolean) = Records(
         ids.mapNotNull { items[it] }.map { r -> r.copy(image = files[r.photo]?.takeIf { withImage(r.photo) }) },
         ids.mapNotNull { boxes[it] },
         ids.mapNotNull { intakes[it] },
+        ids.mapNotNull { courses[it] },
     )
 
     @Synchronized override fun apply(records: Records) {
+        records.courses.forEach { if (it.stamp.isNewerThan(courses[it.id]?.stamp)) courses[it.id] = it }
         records.intakes.forEach { if (it.stamp.isNewerThan(intakes[it.id]?.stamp)) intakes[it.id] = it }
         for (r in records.medicines) {
             if (!r.stamp.isNewerThan(items[r.id]?.stamp)) continue
@@ -167,6 +170,17 @@ class SyncTest {
         val c = Memory()
         c.apply(SyncSession.readBackup(SyncSession.backup(a)))
         assertEquals("Babam", c.items.getValue("1").home)
+    }
+
+    @Test fun kurEslesirVeYedeklenir() {
+        val course = CourseRecord("c1", "1", "İlker", "a,b", "09:00,21:00", 20_000, 7, false, 1, 2, "a", 1)
+        val a = Memory().apply { courses["c1"] = course }
+        val b = Memory()
+        run(a, b)
+        assertEquals(course, b.courses["c1"])
+        val c = Memory()
+        c.apply(SyncSession.readBackup(SyncSession.backup(a)))
+        assertEquals(course, c.courses["c1"])
     }
 
     @Test fun bozukYedekReddedilir() {

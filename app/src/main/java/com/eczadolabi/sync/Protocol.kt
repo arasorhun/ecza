@@ -38,13 +38,22 @@ data class BoxRecord(
 /** "İçtim" kaydı. Yalnız iptal edilebilir; medicineId boşsa bir aile üyesinin adıdır. */
 data class IntakeRecord(val id: String, val medicineId: String, val person: String, val takenAt: Long, val cancelled: Boolean)
 
+/** Bir kürün ağda ve yedekte taşınan hali. */
+data class CourseRecord(
+    val id: String, val medicineId: String, val person: String, val devices: String, val times: String,
+    val startDay: Long, val days: Int, val ended: Boolean, val createdAt: Long,
+    val updatedAt: Long, val updatedBy: String, val version: Int,
+)
+
 /** İlaçlar, kutular ve kullanım kayıtları birlikte. */
-data class Records(val medicines: List<SyncRecord>, val boxes: List<BoxRecord>, val intakes: List<IntakeRecord> = emptyList())
+data class Records(val medicines: List<SyncRecord>, val boxes: List<BoxRecord>, val intakes: List<IntakeRecord> = emptyList(),
+    val courses: List<CourseRecord> = emptyList())
 
 data class Stamp(val id: String, val version: Int, val updatedAt: Long, val updatedBy: String)
 
 val SyncRecord.stamp get() = Stamp(id, version, updatedAt, updatedBy)
 val BoxRecord.stamp get() = Stamp(id, version, updatedAt, updatedBy)
+val CourseRecord.stamp get() = Stamp(id, version, updatedAt, updatedBy)
 val IntakeRecord.stamp get() = intakeStamp(id, takenAt, cancelled)
 
 /** İptal her zaman kazanır; ad kaydında yeni yazılan kazanır. */
@@ -141,11 +150,13 @@ object SyncSession {
         return Have(stamps.associateBy { it.id }, List(count()) { readText() }.toSet())
     }
 
-    private const val BACKUP = "ECZAYEDEK3"
+    private const val BACKUP = "ECZAYEDEK4"
     /** 0.9.0.1 ve öncesi: kullanım kaydı yok. */
     private const val OLD_BACKUP = "ECZAYEDEK1"
     /** 0.9.0.2: ev bilgisi yok. */
     private const val NO_HOME_BACKUP = "ECZAYEDEK2"
+    /** 0.9.0.6: kür yok. */
+    private const val NO_COURSE_BACKUP = "ECZAYEDEK3"
 
     /** Yedek dosyası: ağdaki kayıt biçiminin aynısı, resimlerle. Aile anahtarı girmez. */
     fun backup(store: SyncStore): ByteArray = write {
@@ -157,8 +168,12 @@ object SyncSession {
     fun readBackup(data: ByteArray): Records = try {
         read(data) {
             val header = readText()
-            if (header !in listOf(BACKUP, NO_HOME_BACKUP, OLD_BACKUP)) throw IOException("Yedek dosyası değil")
-            readRecords(withIntakes = header != OLD_BACKUP, withHome = header == BACKUP)
+            if (header !in listOf(BACKUP, NO_COURSE_BACKUP, NO_HOME_BACKUP, OLD_BACKUP)) throw IOException("Yedek dosyası değil")
+            readRecords(
+                withIntakes = header != OLD_BACKUP,
+                withHome = header == BACKUP || header == NO_COURSE_BACKUP,
+                withCourses = header == BACKUP,
+            )
         }
     } catch (e: IOException) {
         throw e
@@ -185,12 +200,24 @@ object SyncSession {
             listOf(i.id, i.medicineId, i.person).forEach { writeText(it) }
             writeLong(i.takenAt); writeBoolean(i.cancelled)
         }
+        writeInt(all.courses.size)
+        all.courses.forEach { c ->
+            listOf(c.id, c.medicineId, c.person, c.devices, c.times, c.updatedBy).forEach { writeText(it) }
+            writeLong(c.startDay); writeInt(c.days); writeBoolean(c.ended)
+            writeLong(c.createdAt); writeLong(c.updatedAt); writeInt(c.version)
+        }
     }
 
-    private fun DataInputStream.readRecords(withIntakes: Boolean = true, withHome: Boolean = true) = Records(
+    private fun DataInputStream.readRecords(withIntakes: Boolean = true, withHome: Boolean = true, withCourses: Boolean = true) = Records(
         List(count()) { readMedicine(withHome) }, List(count()) { readBox() },
         if (withIntakes) List(count()) { IntakeRecord(readText(), readText(), readText(), readLong(), readBoolean()) } else emptyList(),
+        if (withCourses) List(count()) { readCourse() } else emptyList(),
     )
+
+    private fun DataInputStream.readCourse(): CourseRecord {
+        val t = List(6) { readText() }
+        return CourseRecord(t[0], t[1], t[2], t[3], t[4], readLong(), readInt(), readBoolean(), readLong(), readLong(), t[5], readInt())
+    }
 
     private fun DataInputStream.readBox(): BoxRecord {
         val t = List(6) { readText() }

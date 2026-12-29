@@ -152,3 +152,10 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - Ayarlar → Eşitleme: eksik izin düğmeleri doğru ekrana götürmeli; tamamlanınca "✓ Gerekli izinler tamam".
 - B'de uygulamayı son kullanılanlardan silip A'da "İçtim": B'de bildirim duruyor mu, kayıt geçiyor mu (15 dakikaya kadar).
 - B'yi yeniden başlat, uygulamayı açma: bildirim kendiliğinden gelmeli.
+
+## 0.9.1 (kür ve hatırlatma) — iki telefona da kurulmalı
+- İlaç detayında "Hatırlatma kur": saat ve tarih seçiciler kayıyor mu; "Evet, kur" demeden hiçbir şey kurulmamalı.
+- Saati 2-3 dakika sonraya kur: bildirim "İçtim" / "Atla" ile gelmeli. "İçtim" geçmişe yazmalı.
+- Diğer telefonun sahibi seçilirse hatırlatma onun telefonunda çalmalı (önce eşitlenmeli).
+- "Kürü sonlandır": hatırlatma gelmemeli.
+- Uygulama kapalıyken de çalmalı.

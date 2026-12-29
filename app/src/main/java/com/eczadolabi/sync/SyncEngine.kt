@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.eczadolabi.course.Reminders
 import com.eczadolabi.data.Profile
 import com.eczadolabi.data.ProfileRepository
 import com.eczadolabi.data.db.AppDatabase
@@ -119,7 +120,7 @@ class SyncEngine private constructor(private val context: Context) {
                 if (it != null && it.cabinetId.isNotEmpty()) saveOwnName(it)
                 if (changed && running) restart()
                 // Telefon açılışında veritabanına bakmadan karar verebilmek için.
-                if (it != null) prefs.edit().putBoolean("paired", it.key.isNotEmpty()).apply()
+                if (it != null) prefs.edit().putBoolean("paired", it.key.isNotEmpty()).putString("deviceId", it.deviceId).apply()
                 if (changed) ensureService()
             }
         }
@@ -127,15 +128,19 @@ class SyncEngine private constructor(private val context: Context) {
             val database = AppDatabase.get(context)
             combine(
                 database.medicines().observeAll(), database.boxes().observeAll(), database.intakes().observeAll(),
-            ) { medicines, boxes, intakes ->
+                database.courses().observeAll(),
+            ) { medicines, boxes, intakes, courses ->
                 digest(
                     medicines.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) } +
                         boxes.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) } +
-                        intakes.map { intakeStamp(it.id, it.takenAt, it.cancelled) }
+                        intakes.map { intakeStamp(it.id, it.takenAt, it.cancelled) } +
+                        courses.map { Stamp(it.id, it.version, it.updatedAt, it.updatedBy) }
                 )
             }.collect {
                 digest = it
                 announce()
+                // Kür ya da kullanım değişmiş olabilir: sıradaki alarmı yeniden kur.
+                withContext(Dispatchers.IO) { runCatching { Reminders.schedule(context) } }
             }
         }
     }

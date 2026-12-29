@@ -109,6 +109,7 @@ fun DetailScreen(
                 medicine.id, userName,
                 allExpired = item.boxes.isNotEmpty() && item.boxes.all { expiryState(it.expiry, LocalDate.now()) == ExpiryState.PAST },
             )
+            if (medicine.form != BoxText.SUPPLY) CourseSection(medicine.id, userName)
             // Flaster gibi malzemelerin prospektüsü yoktur.
             if (medicine.form != BoxText.SUPPLY) Button(
                 { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },

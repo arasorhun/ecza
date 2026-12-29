@@ -1,0 +1,47 @@
+package com.eczadolabi.course
+
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** Kür hesapları; Android'e bağlı değil, sınanabilir. */
+object Schedule {
+    /** Bitiş gününden sonra, eksik dozlar için en fazla bu kadar gün daha hatırlatılır. */
+    private const val EXTRA_DAYS = 7L
+
+    /** Yalnız öneri; kullanıcı değiştirip onaylar. */
+    fun defaultTimes(perDay: Int): List<String> = when (perDay) {
+        1 -> listOf("09:00")
+        2 -> listOf("09:00", "21:00")
+        3 -> listOf("08:00", "14:00", "20:00")
+        else -> listOf("08:00", "12:00", "16:00", "20:00")
+    }
+
+    fun parse(times: String): List<LocalTime> =
+        times.split(",").mapNotNull { runCatching { LocalTime.parse(it.trim()) }.getOrNull() }.sorted().distinct()
+
+    /** days 0 ise süresiz; toplam doz yoktur (0). */
+    fun total(days: Int, times: String): Int = days * parse(times).size
+
+    /**
+     * (after, until] aralığındaki hatırlatma anları. taken toplam doza ulaştıysa hiç yoktur.
+     */
+    fun occurrences(
+        startDay: Long, days: Int, times: String, taken: Int, after: Long, until: Long, zone: ZoneId,
+    ): List<Long> {
+        val list = parse(times)
+        if (list.isEmpty() || until <= after || (days > 0 && taken >= total(days, times))) return emptyList()
+        var day = maxOf(LocalDate.ofEpochDay(startDay), java.time.Instant.ofEpochMilli(after).atZone(zone).toLocalDate())
+        var last = java.time.Instant.ofEpochMilli(until).atZone(zone).toLocalDate()
+        if (days > 0) last = minOf(last, LocalDate.ofEpochDay(startDay + days - 1 + EXTRA_DAYS))
+        val result = mutableListOf<Long>()
+        while (!day.isAfter(last)) {
+            list.forEach {
+                val at = day.atTime(it).atZone(zone).toInstant().toEpochMilli()
+                if (at > after && at <= until) result += at
+            }
+            day = day.plusDays(1)
+        }
+        return result
+    }
+}

@@ -112,12 +112,49 @@ interface MedicineDao {
     suspend fun upsert(medicine: Medicine)
 }
 
+/** İlaç kullanım kürü ve hatırlatması. */
+@Entity(tableName = "courses")
+data class Course(
+    @PrimaryKey val id: String,
+    val medicineId: String,
+    val person: String,
+    /** Hatırlatmanın çalacağı cihaz kimlikleri, virgülle. */
+    val devices: String,
+    /** "09:00,21:00" */
+    val times: String,
+    /** Başlangıç günü (epochDay). */
+    val startDay: Long,
+    /** Kaç gün; 0 ise süresiz. */
+    val days: Int,
+    val ended: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val updatedBy: String,
+    val version: Int,
+)
+
+@Dao
+interface CourseDao {
+    @Query("SELECT * FROM courses")
+    fun observeAll(): Flow<List<Course>>
+
+    @Query("SELECT * FROM courses")
+    suspend fun all(): List<Course>
+
+    @Query("SELECT * FROM courses WHERE id = :id")
+    suspend fun find(id: String): Course?
+
+    @Upsert
+    suspend fun upsert(course: Course)
+}
+
 // Şema değişirse sürüm artırılır ve Migration yazılır; veri silen geri dönüş kullanılmaz.
-@Database(entities = [Medicine::class, Box::class, Intake::class], version = 5, exportSchema = false)
+@Database(entities = [Medicine::class, Box::class, Intake::class, Course::class], version = 6, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun medicines(): MedicineDao
     abstract fun boxes(): BoxDao
     abstract fun intakes(): IntakeDao
+    abstract fun courses(): CourseDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -157,11 +194,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS courses (id TEXT NOT NULL, medicineId TEXT NOT NULL, person TEXT NOT NULL, " +
+                        "devices TEXT NOT NULL, times TEXT NOT NULL, startDay INTEGER NOT NULL, days INTEGER NOT NULL, " +
+                        "ended INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +
+                        "updatedBy TEXT NOT NULL, version INTEGER NOT NULL, PRIMARY KEY(id))"
+                )
+            }
+        }
+
         @Volatile private var instance: AppDatabase? = null
 
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "ecza.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build().also { instance = it }
         }
     }
