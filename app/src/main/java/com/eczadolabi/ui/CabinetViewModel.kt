@@ -4,6 +4,10 @@ import android.app.Application
 import android.graphics.Bitmap
 import com.eczadolabi.data.PhotoStore
 import com.eczadolabi.scan.ScanInfo
+import com.eczadolabi.scan.LabelInfo
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.AndroidViewModel
@@ -51,13 +55,16 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
     var scanName = ""
     /** Resmi kullanıcı kendisi çekip onayladı: eskisinin yerine geçer. */
     var scanPictureOwn = false
+    /** Okunan eczane etiketi ve ait olduğu ilaç: detayda hatırlatma ekranı dolu açılır. */
+    var label by mutableStateOf<LabelInfo?>(null)
+    var labelFor by mutableStateOf("")
 
-    fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile) {
+    fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile, onSaved: (String) -> Unit = {}) {
         val picture = scanPicture.takeIf { usePhoto }
         clearScan()
         viewModelScope.launch {
             val name = picture?.let { withContext(Dispatchers.IO) { photos.save(it) } }
-            repo.save(id, draft, name, profile)
+            onSaved(repo.save(id, draft, name, profile))
         }
     }
 

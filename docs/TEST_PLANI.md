@@ -159,3 +159,9 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - Diğer telefonun sahibi seçilirse hatırlatma onun telefonunda çalmalı (önce eşitlenmeli).
 - "Kürü sonlandır": hatırlatma gelmemeli.
 - Uygulama kapalıyken de çalmalı.
+
+## 0.9.2 (eczane etiketi)
+- Etiketli kutuyu okut: "✓ Eczane etiketi okundu" yazmalı.
+- Kaydedince hatırlatma ekranı dolu açılmalı; "Evet, kur" demeden kurulmamalı.
+- Kayıtlı ilaçta "Eczane etiketinden doldur" aynı ekranı açmalı.
+- Etiketteki tarih son kullanma tarihi olarak yazılmamalı.

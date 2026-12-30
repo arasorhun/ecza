@@ -26,6 +26,8 @@ import com.eczadolabi.data.db.AppDatabase
 import com.eczadolabi.data.db.Course
 import com.eczadolabi.data.db.Intake
 import com.eczadolabi.data.personName
+import com.eczadolabi.scan.LabelInfo
+import com.eczadolabi.search.TurkishSearch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -43,7 +45,9 @@ private fun summary(course: Course): String {
 
 /** Bu ilacın kürleri ve hatırlatmaları. Hiçbiri kendiliğinden kurulmaz. */
 @Composable
-fun CourseSection(medicineId: String, userName: String) {
+fun CourseSection(
+    medicineId: String, userName: String, label: LabelInfo?, onLabelUsed: () -> Unit, onScanLabel: () -> Unit,
+) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
     val courses by remember { db.courses().observeAll() }.collectAsState(emptyList())
@@ -77,6 +81,7 @@ fun CourseSection(medicineId: String, userName: String) {
         }
     }
     BigOutlinedButton("⏰ Hatırlatma kur") { adding = true }
+    BigOutlinedButton("📷 Eczane etiketinden doldur", onScanLabel)
 
     ending?.let { course ->
         AlertDialog(
@@ -88,7 +93,7 @@ fun CourseSection(medicineId: String, userName: String) {
         )
     }
 
-    if (adding || editing != null) {
+    if (adding || editing != null || label != null) {
         // Kişiler: telefonu olanların kaydı "kisi-<cihaz>" kimliklidir.
         val records = intakes.filter { !it.cancelled && it.medicineId != HOME_MARK }
         CourseDialog(
@@ -97,11 +102,13 @@ fun CourseSection(medicineId: String, userName: String) {
             me = personName(userName),
             deviceId = deviceId,
             records = records,
-            onClose = { adding = false; editing = null },
+            label = if (editing == null) label else null,
+            onClose = { adding = false; editing = null; onLabelUsed() },
         ) { course ->
             save(course)
             adding = false
             editing = null
+            onLabelUsed()
             if (Build.VERSION.SDK_INT >= 33) notification.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -110,15 +117,31 @@ fun CourseSection(medicineId: String, userName: String) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CourseDialog(
-    existing: Course?, medicineId: String, me: String, deviceId: String, records: List<Intake>,
+    existing: Course?, medicineId: String, me: String, deviceId: String, records: List<Intake>, label: LabelInfo?,
     onClose: () -> Unit, onSave: (Course) -> Unit,
 ) {
     val today = remember { LocalDate.now().toEpochDay() }
-    val people = (listOf(me) + records.map { personName(it.person) }).distinct()
-    var person by remember { mutableStateOf(existing?.person ?: me) }
-    var times by remember { mutableStateOf(existing?.let { Schedule.parse(it.times).map { t -> t.toString() } } ?: Schedule.defaultTimes(1)) }
+    val known = (listOf(me) + records.map { personName(it.person) }).distinct()
+    // Etiketteki "Ad Soyad", kayıtlı kişinin adıyla başlıyorsa o kişidir.
+    val patient = label?.patient.orEmpty()
+    val matched = known.firstOrNull {
+        val full = TurkishSearch.fold(patient)
+        full == TurkishSearch.fold(it) || full.startsWith(TurkishSearch.fold(it) + " ")
+    }
+    val people = if (patient.isEmpty() || matched != null) known else known + patient
+    var person by remember { mutableStateOf(existing?.person ?: matched ?: patient.ifEmpty { me }) }
+    // Etiket eskiyse aynı süre bugünden başlatılır.
+    val labelEnd = label?.end
+    val old = labelEnd != null && labelEnd <= today
+    val suggestedEnd = when {
+        labelEnd != null && !old -> labelEnd - 1
+        label != null && label.days > 0 -> today + label.days - 1
+        else -> today + 6
+    }
+    val perDay = label?.perDay?.coerceIn(1, 4) ?: 1
+    var times by remember { mutableStateOf(existing?.let { Schedule.parse(it.times).map { t -> t.toString() } } ?: Schedule.defaultTimes(perDay)) }
     var start by remember { mutableStateOf(existing?.startDay ?: today) }
-    var end by remember { mutableStateOf(existing?.let { it.startDay + maxOf(it.days, 1) - 1 } ?: (today + 6)) }
+    var end by remember { mutableStateOf(existing?.let { it.startDay + maxOf(it.days, 1) - 1 } ?: suggestedEnd) }
     var endless by remember { mutableStateOf(existing?.days == 0) }
     var alsoMe by remember { mutableStateOf(existing?.devices?.split(",")?.contains(deviceId) ?: false) }
 
@@ -137,6 +160,25 @@ private fun CourseDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Hatırlatma", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                if (label != null) Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Etiketten okundu, kontrol edin", fontWeight = FontWeight.Bold)
+                        if (label.patient.isNotEmpty()) Text("Hasta: ${label.patient}")
+                        Text(if (label.perDay > 0) "Günde ${label.perDay} kez" else "Günde kaç kez olduğu okunamadı")
+                        if (label.mealText.isNotEmpty()) Text(label.mealText)
+                        label.end?.let { Text("Etiketteki bitiş: ${day(it)} ${LocalDate.ofEpochDay(it).year}") }
+                        if (old) Text("Etiket eski: tarihler bugünden başlatıldı.")
+                        if (label.asNeeded) Text(
+                            "Etikette gerektiğinde kullanılacağı yazıyor; hatırlatma gerekmeyebilir.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        if (label.conflicting) Text(
+                            "Etikette hem aç hem yemekle yazıyor gibi. Eczacınıza sorun.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        if (label.perDay > 4) Text("Günde 4'ten fazlası kurulamıyor.", color = MaterialTheme.colorScheme.error)
+                    }
+                }
                 Text("Kim kullanacak?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     people.forEach { FilterChip(person == it, { person = it }, { Text(it) }, Modifier.height(48.dp)) }
@@ -186,11 +228,11 @@ private fun CourseDialog(
                 if (Schedule.parse(joined).size < times.size) Text("İki saat aynı olamaz.", color = MaterialTheme.colorScheme.error)
                 else BigButton("Evet, kur") {
                     val now = System.currentTimeMillis()
-                    val old = existing
+                    val before = existing
                     onSave(
                         Course(
-                            old?.id ?: UUID.randomUUID().toString(), medicineId, person, devices.joinToString(","), joined,
-                            start, days, false, old?.createdAt ?: now, now, deviceId, old?.version ?: 0,
+                            before?.id ?: UUID.randomUUID().toString(), medicineId, person, devices.joinToString(","), joined,
+                            start, days, false, before?.createdAt ?: now, now, deviceId, before?.version ?: 0,
                         )
                     )
                 }

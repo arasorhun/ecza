@@ -61,6 +61,7 @@ class MedicineRepository(private val db: AppDatabase) {
         if (!unchanged) medicines.upsert(fresh)
         draft.boxes.forEach { saveBox(medicineId, it, now, profile) }
         draft.removed.forEach { removeBox(it, now, profile) }
+        medicineId
     }
 
     /** Dolaptaki ilaca yeni kutu. */

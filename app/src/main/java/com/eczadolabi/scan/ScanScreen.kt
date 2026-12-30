@@ -195,6 +195,12 @@ fun ScanScreen(
                     val details = listOf(shown.strength, shown.form).filter { it.isNotEmpty() }.joinToString(" · ")
                     if (details.isNotEmpty()) Text(details)
                     if (shown.ingredient.isNotEmpty()) Text("Etken madde: ${shown.ingredient}")
+                    shown.label?.let {
+                        Text(
+                            "✓ Eczane etiketi okundu" + if (it.perDay > 0) ": günde ${it.perDay} kez" else "",
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     if (drug != null) Text("✓ TİTCK listesinde bulundu", color = MaterialTheme.colorScheme.primary)
                     else if (code != null) Text("Barkod listede yok; adı yazıdan okunuyor.")
                     Text(

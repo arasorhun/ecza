@@ -27,6 +27,8 @@ data class ScanInfo(
     val manufacturer: String = "",
     /** Aynı ad en az 3 karede okundu. */
     val stable: Boolean = false,
+    /** Kutuya yapıştırılmış eczane etiketi. */
+    val label: LabelInfo? = null,
 )
 
 object BoxText {
@@ -36,6 +38,8 @@ object BoxText {
     private val NOT_NAME = Regex("""(?<![a-z])(s\.?k\.?t|son kul|exp|mfg|u\.?r\.?t|uretim|lot|parti no|seri no|p\.?s\.?f|karekod|gtin)(?![a-z])""")
     /** Eczane etiketindeki kullanım tarifi de ad değildir. */
     private val DOSING = Regex("""(?<![a-z])((sabah|ogle|aksam|yemekten|eczane)[a-z]*|gunde|kez|defa|tok|ac karn[a-z]*|hasta)(?![a-z])""")
+    private val LABEL_DATE = Regex("""(?<![a-z])(bitis|bts|r\. ?tarih|hasta)""")
+    private val FULL_DATE = Regex("""(?<!\d)\d{1,2}\s?[/.\-]\s?\d{1,2}\s?[/.\-]\s?20\d{2}(?!\d)""")
     private val SHORT_DATE = Regex("""(?<!\d)\d{1,2}\s?[/.\-]\s?(20)?\d{2}(?!\d)""")
 
     private val SKIP = setOf(
@@ -147,6 +151,11 @@ object BoxText {
 
     /** Üretim tarihi satırlarını atlar; birden çok tarih varsa en ileri olanı seçer. */
     fun expiry(lines: List<String>): String = lines
+        // Eczane etiketindeki reçete ve bitiş tarihleri son kullanma değildir.
+        .let { all ->
+            val label = isLabel(all) || all.any { LABEL_DATE.containsMatchIn(TurkishSearch.fold(it)) }
+            if (label) all.map { FULL_DATE.replace(it, " ") } else all
+        }
         .filterNot { line ->
             val f = TurkishSearch.fold(line)
             ("urt" in f || "uretim" in f || "mfg" in f) && "skt" !in f && "exp" !in f
@@ -185,10 +194,12 @@ class ScanSession(private val isListed: (String) -> Boolean = { false }) {
     private val ingredients = LinkedHashSet<String>()
     private var form = ""
     private val dates = HashMap<String, Int>()
+    private val labels = LabelVotes()
 
     /** Bu karede en iyi görüntüsü yenilenen adların anahtarlarını döner. */
     fun add(lines: List<TextLine>, width: Int, height: Int, sharpness: (TextLine) -> Float): Set<String> {
         val texts = lines.map { it.text }
+        labels.add(LabelReader.read(lines.sortedBy { it.top }.map { it.text }))
         BoxText.expiry(texts).let { if (it.isNotEmpty()) dates[it] = (dates[it] ?: 0) + 1 }
         if (strength.isEmpty()) strength = BoxText.strength(texts)
         if (form.isEmpty()) form = BoxText.form(texts)
@@ -240,6 +251,7 @@ class ScanSession(private val isListed: (String) -> Boolean = { false }) {
             alternatives = top.drop(1).map { it.name },
             strength = strength, form = form, expiry = expiry(),
             stable = (first?.seen ?: 0) >= 3,
+            label = labels.result(),
         )
     }
 }

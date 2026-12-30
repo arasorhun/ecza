@@ -33,6 +33,7 @@ import com.eczadolabi.data.db.Box as StoredBox
 import com.eczadolabi.drug.Drug
 import com.eczadolabi.scan.BoxText
 import com.eczadolabi.scan.ScanInfo
+import com.eczadolabi.scan.LabelInfo
 import java.time.LocalDate
 
 /** İlaç bilgileri. Buradaki işlemlerin hepsi dokunarak yapılır; yazı yazmak "Düzenle"dedir. */
@@ -50,6 +51,9 @@ fun DetailScreen(
     onSetBox: (BoxDraft) -> Unit,
     onDeleteBox: (String) -> Unit,
     onLeaflet: (String) -> Unit,
+    label: LabelInfo?,
+    onLabelUsed: () -> Unit,
+    onScanLabel: () -> Unit,
 ) {
     val medicine = item.medicine
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -109,7 +113,12 @@ fun DetailScreen(
                 medicine.id, userName,
                 allExpired = item.boxes.isNotEmpty() && item.boxes.all { expiryState(it.expiry, LocalDate.now()) == ExpiryState.PAST },
             )
-            if (medicine.form != BoxText.SUPPLY) CourseSection(medicine.id, userName)
+            if (medicine.form != BoxText.SUPPLY) CourseSection(
+                medicine.id, userName,
+                // Önce kutu onayı bitsin.
+                label = label.takeIf { scan == null && scanned == null },
+                onLabelUsed = onLabelUsed, onScanLabel = onScanLabel,
+            )
             // Flaster gibi malzemelerin prospektüsü yoktur.
             if (medicine.form != BoxText.SUPPLY) Button(
                 { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },

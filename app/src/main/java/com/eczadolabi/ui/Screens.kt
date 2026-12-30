@@ -35,6 +35,7 @@ private const val NEW = "new"
 private const val EDIT = "edit:"
 private const val SCAN = "scan"
 private const val SCAN_FOR = "scanfor:"
+private const val SCAN_LABEL = "scanlabel:"
 private const val DETAIL = "detail:"
 private const val ADD_BOX = "addbox:"
 private const val LEAFLET = "leaflet:"
@@ -119,6 +120,32 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         onSetBox = { cabinet.setBox(id, it, me) },
                         onDeleteBox = { cabinet.deleteBox(it, me) },
                         onLeaflet = { leafletFrom = DETAIL + id; route = LEAFLET + it },
+                        label = cabinet.label.takeIf { cabinet.labelFor == id },
+                        onLabelUsed = { cabinet.label = null },
+                        onScanLabel = {
+                            cabinet.clearScan()
+                            cabinet.label = null
+                            cabinet.scanName = item.medicine.name
+                            route = SCAN_LABEL + id
+                        },
+                    )
+                }
+                route.startsWith(SCAN_LABEL) -> {
+                    val id = route.removePrefix(SCAN_LABEL)
+                    val drugs = remember { DrugRepository.get(context) }
+                    BackHandler { route = DETAIL + id }
+                    ScanScreen(
+                        lookup = { drugs.db.byBarcode(it) },
+                        similar = { name, strength -> drugs.db.similar(name, strength) },
+                        isListed = { drugs.db.hasBrand(it) },
+                        fixedName = cabinet.scanName,
+                        onDone = { info, _, _ ->
+                            cabinet.label = info.label
+                            cabinet.labelFor = id
+                            if (info.label == null) Toast.makeText(context, "Etikette kullanım bilgisi okunamadı", Toast.LENGTH_LONG).show()
+                            route = DETAIL + id
+                        },
+                        onManual = { route = DETAIL + id },
                     )
                 }
                 route == SCAN || route.startsWith(SCAN_FOR) || route.startsWith(ADD_BOX) -> {
@@ -137,6 +164,12 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         fixedName = if (route == SCAN && !scanFromForm) "" else cabinet.scanName,
                         onDone = { info, picture, own ->
                             cabinet.scan = info
+                            cabinet.label = info.label
+                            cabinet.labelFor = when {
+                                route.startsWith(ADD_BOX) -> route.removePrefix(ADD_BOX)
+                                route.startsWith(SCAN_FOR) -> route.removePrefix(SCAN_FOR)
+                                else -> ""
+                            }
                             if (picture != null) {
                                 cabinet.scanPicture = picture
                                 cabinet.scanPictureOwn = own
@@ -170,13 +203,21 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                             onDelete = item?.let { { cabinet.delete(it.medicine.id, me); leave(HOME) } },
                             onAddTo = { other, boxes ->
                                 cabinet.addBoxes(other, boxes, me)
+                                cabinet.labelFor = other
                                 Toast.makeText(context, "Kutu eklendi", Toast.LENGTH_SHORT).show()
                                 detailFrom = HOME
                                 leave(DETAIL + other)
                             },
                             startHome = shownHome,
                         ) { draft, usePhoto ->
-                            cabinet.save(id, draft, usePhoto, me)
+                            cabinet.save(id, draft, usePhoto, me) { saved ->
+                                // Etiket okunduysa doğrudan o ilacın hatırlatma ekranı açılır.
+                                if (cabinet.label != null) {
+                                    cabinet.labelFor = saved
+                                    detailFrom = HOME
+                                    route = DETAIL + saved
+                                }
+                            }
                             back()
                         }
                     }
@@ -186,6 +227,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         me, shown, sync,
                         onAdd = {
                             cabinet.clearScan()
+                            cabinet.label = null
                             forms.removeState(NEW)
                             scanFromForm = false
                             route = SCAN
