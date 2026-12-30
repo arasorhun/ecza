@@ -165,3 +165,8 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - Kaydedince hatırlatma ekranı dolu açılmalı; "Evet, kur" demeden kurulmamalı.
 - Kayıtlı ilaçta "Eczane etiketinden doldur" aynı ekranı açmalı.
 - Etiketteki tarih son kullanma tarihi olarak yazılmamalı.
+
+## 0.9.2.1 (hatırlatma ekranı)
+- Etiketteki hasta kayıtlı kişiyse kendiliğinden seçili gelmeli.
+- Saate ve tarihe dokununca kaydırmalı seçici küçük pencerede açılmalı; yazılar kesilmemeli.
+- "Evet, kur" altta hep görünmeli.

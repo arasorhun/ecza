@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -129,7 +130,9 @@ private fun CourseDialog(
         full == TurkishSearch.fold(it) || full.startsWith(TurkishSearch.fold(it) + " ")
     }
     val people = if (patient.isEmpty() || matched != null) known else known + patient
-    var person by remember { mutableStateOf(existing?.person ?: matched ?: patient.ifEmpty { me }) }
+    // Kişi listesi ekrandan sonra yüklenebilir; elle seçilmedikçe eşleşme yeniden hesaplanır.
+    var picked by remember { mutableStateOf(existing?.person) }
+    val person = picked ?: matched ?: patient.ifEmpty { me }
     // Etiket eskiyse aynı süre bugünden başlatılır.
     val labelEnd = label?.end
     val old = labelEnd != null && labelEnd <= today
@@ -153,10 +156,14 @@ private fun CourseDialog(
     val days = if (endless) 0 else (end - start + 1).toInt()
     val joined = times.joinToString(",")
 
+    // Açık olan seçici: saat sırası, START ya da END.
+    var picking by remember { mutableStateOf<Int?>(null) }
+
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.safeDrawingPadding()) {
             Column(
-                Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Hatırlatma", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -181,7 +188,7 @@ private fun CourseDialog(
                 }
                 Text("Kim kullanacak?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    people.forEach { FilterChip(person == it, { person = it }, { Text(it) }, Modifier.height(48.dp)) }
+                    people.forEach { FilterChip(person == it, { picked = it }, { Text(it) }, Modifier.height(48.dp)) }
                 }
                 Text("Günde kaç kez?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,28 +196,21 @@ private fun CourseDialog(
                         FilterChip(times.size == n, { times = Schedule.defaultTimes(n) }, { Text("$n kez") }, Modifier.height(48.dp))
                     }
                 }
-                Text("Saatler (yukarı aşağı kaydırın)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                times.forEachIndexed { index, time ->
-                    val hour = time.substringBefore(":").toInt()
-                    val minute = time.substringAfter(":").take(2).toInt()
-                    fun set(h: Int, m: Int) {
-                        times = times.toMutableList().also { it[index] = "%02d:%02d".format(h, m) }
-                    }
-                    Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
-                        Wheel(hour, 0, 23, { "%02d".format(it) }) { set(it, time.substringAfter(":").take(2).toInt()) }
-                        Text("  :  ", style = MaterialTheme.typography.headlineSmall)
-                        Wheel(minute, 0, 59, { "%02d".format(it) }) { set(time.substringBefore(":").toInt(), it) }
+                Text("Saatler (değiştirmek için dokunun)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    times.forEachIndexed { index, time ->
+                        OutlinedButton({ picking = index }, Modifier.heightIn(min = 56.dp), shape = MaterialTheme.shapes.medium) {
+                            Text(time, style = MaterialTheme.typography.headlineSmall)
+                        }
                     }
                 }
-                Text("Başlangıç", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                DateWheel(start, today - 30, today + 60) { start = it; if (end < it) end = it }
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    DateButton("Başlangıç", day(start), Modifier.weight(1f)) { picking = START }
+                    if (!endless) DateButton("Bitiş", day(end), Modifier.weight(1f)) { picking = END }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Sürekli kullanılacak", Modifier.weight(1f))
                     Switch(endless, { endless = it })
-                }
-                if (!endless) {
-                    Text("Bitiş", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    key(start) { DateWheel(end, start, start + 180) { end = it } }
                 }
                 if (own != deviceId) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (own == null) "Telefonu yok: bu telefonda çalacak" else "Benim telefonumda da çalsın", Modifier.weight(1f))
@@ -225,6 +225,8 @@ private fun CourseDialog(
                         Text(summaryText)
                     }
                 }
+            }
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (Schedule.parse(joined).size < times.size) Text("İki saat aynı olamaz.", color = MaterialTheme.colorScheme.error)
                 else BigButton("Evet, kur") {
                     val now = System.currentTimeMillis()
@@ -238,6 +240,44 @@ private fun CourseDialog(
                 }
                 BigOutlinedButton("Vazgeç", onClose)
             }
+            }
+        }
+
+        picking?.let { which ->
+            AlertDialog(
+                onDismissRequest = { picking = null },
+                title = { Text(if (which == START) "Başlangıç" else if (which == END) "Bitiş" else "Saat") },
+                text = {
+                    Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
+                        if (which == START) DateWheel(start, today - 30, today + 60) { start = it; if (end < it) end = it }
+                        else if (which == END) DateWheel(end, start, start + 180) { end = it }
+                        else times.getOrNull(which)?.let { time ->
+                            fun set(h: Int, m: Int) {
+                                times = times.toMutableList().also { it[which] = "%02d:%02d".format(h, m) }
+                            }
+                            val hour = time.substringBefore(":").toInt()
+                            val minute = time.substringAfter(":").toInt()
+                            Wheel(hour, 0, 23, 96.dp, { "%02d".format(it) }) { set(it, times[which].substringAfter(":").toInt()) }
+                            Text("  :  ", style = MaterialTheme.typography.headlineSmall)
+                            Wheel(minute, 0, 59, 96.dp, { "%02d".format(it) }) { set(times[which].substringBefore(":").toInt(), it) }
+                        }
+                    }
+                },
+                confirmButton = { BigButton("Tamam") { picking = null } },
+            )
+        }
+    }
+}
+
+private const val START = -1
+private const val END = -2
+
+@Composable
+private fun DateButton(title: String, value: String, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick, modifier.heightIn(min = 72.dp), shape = MaterialTheme.shapes.medium) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -245,14 +285,12 @@ private fun CourseDialog(
 @Composable
 private fun DateWheel(value: Long, from: Long, to: Long, onChange: (Long) -> Unit) {
     val low = minOf(from, value)
-    Row(Modifier.fillMaxWidth(), Arrangement.Center) {
-        Wheel((value - low).toInt(), 0, (maxOf(to, value) - low).toInt(), { day(low + it) }) { onChange(low + it) }
-    }
+    Wheel((value - low).toInt(), 0, (maxOf(to, value) - low).toInt(), 200.dp, { day(low + it) }) { onChange(low + it) }
 }
 
 /** Android'in kaydırmalı seçicisi. */
 @Composable
-private fun Wheel(selected: Int, min: Int, max: Int, label: (Int) -> String, onChange: (Int) -> Unit) {
+private fun Wheel(selected: Int, min: Int, max: Int, width: Dp, label: (Int) -> String, onChange: (Int) -> Unit) {
     val dark = isSystemInDarkTheme()
     val latest by rememberUpdatedState(onChange)
     AndroidView(
@@ -270,7 +308,7 @@ private fun Wheel(selected: Int, min: Int, max: Int, label: (Int) -> String, onC
                 setOnTouchListener { view, _ -> view.parent.requestDisallowInterceptTouchEvent(true); false }
             }
         },
-        modifier = Modifier.widthIn(min = 96.dp),
+        modifier = Modifier.width(width),
         update = { if (it.value != selected && selected in it.minValue..it.maxValue) it.value = selected },
     )
 }
