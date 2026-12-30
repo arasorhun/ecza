@@ -22,7 +22,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.launch
 
-/** "İçtim" düğmesi ve bu ilacın kullanım geçmişi. Uygulama yalnız beyanı kaydeder. */
+/** "İçtim" ve "Başkası içti" düğmeleri. Uygulama yalnız beyanı kaydeder. */
 @Composable
 fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
     val context = LocalContext.current
@@ -33,6 +33,7 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
     var other by remember { mutableStateOf("") }
     var typingName by remember { mutableStateOf(false) }
     var message by remember(medicineId) { mutableStateOf("") }
+    var savedId by remember(medicineId) { mutableStateOf("") }
     val history = all.filter { it.medicineId == medicineId && !it.cancelled }
     val me = personName(userName)
     val current = all.filter { !it.cancelled && it.medicineId != HOME_MARK }.map { personName(it.person) }.toSet()
@@ -46,10 +47,13 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
         // Yanlışlıkla iki kez basmaya karşı.
         if (history.any { personName(it.person) == person && now - it.takenAt < 60_000 }) {
             message = "$person için az önce kaydedildi."
+            savedId = ""
             return
         }
         message = "Kaydedildi: $person"
-        scope.launch { dao.upsert(Intake(UUID.randomUUID().toString(), medicineId, person, now, false)) }
+        savedId = UUID.randomUUID().toString()
+        val record = Intake(savedId, medicineId, person, now, false)
+        scope.launch { dao.upsert(record) }
     }
 
     if (allExpired) Text("Dikkat: kayıtlı kutuların tarihi geçmiş.", color = MaterialTheme.colorScheme.error)
@@ -57,23 +61,7 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
         Text("✓ İçtim", style = MaterialTheme.typography.headlineSmall)
     }
     BigOutlinedButton("Başkası içti") { other = ""; typingName = people.isEmpty(); asking = true }
-    if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
-
-    if (history.isNotEmpty()) {
-        Text("Kullanım geçmişi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        val format = SimpleDateFormat("d MMMM HH:mm", Locale("tr", "TR"))
-        history.take(5).forEach { intake ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(personName(intake.person), fontWeight = FontWeight.Bold)
-                    Text(format.format(Date(intake.takenAt)))
-                }
-                OutlinedButton({ message = ""; scope.launch { dao.upsert(intake.copy(cancelled = true)) } }, Modifier.height(52.dp)) {
-                    Text("İptal et")
-                }
-            }
-        }
-    }
+    if (message.isNotEmpty() && all.none { it.id == savedId && it.cancelled }) Text(message, color = MaterialTheme.colorScheme.primary)
 
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
@@ -91,4 +79,29 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
         },
         confirmButton = { BigOutlinedButton("Vazgeç") { asking = false } },
     )
+}
+
+/** Son kullanımlar; kalabalık etmesin diye detay ekranının en altında. */
+@Composable
+fun IntakeHistory(medicineId: String) {
+    val context = LocalContext.current
+    val dao = remember { AppDatabase.get(context).intakes() }
+    val all by remember { dao.observeAll() }.collectAsState(emptyList())
+    val scope = rememberCoroutineScope()
+    val history = all.filter { it.medicineId == medicineId && !it.cancelled }
+    if (history.isEmpty()) return
+
+    Text("Kullanım geçmişi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    val format = SimpleDateFormat("d MMMM HH:mm", Locale("tr", "TR"))
+    history.take(5).forEach { intake ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(personName(intake.person), fontWeight = FontWeight.Bold)
+                Text(format.format(Date(intake.takenAt)))
+            }
+            OutlinedButton({ scope.launch { dao.upsert(intake.copy(cancelled = true)) } }, Modifier.height(52.dp)) {
+                Text("İptal et")
+            }
+        }
+    }
 }

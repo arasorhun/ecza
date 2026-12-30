@@ -149,6 +149,7 @@ fun DetailScreen(
                 Spacer(Modifier.width(8.dp))
                 Text("Bilgileri düzenle")
             }
+            if (medicine.form != BoxText.SUPPLY) IntakeHistory(medicine.id)
         }
     }
 
