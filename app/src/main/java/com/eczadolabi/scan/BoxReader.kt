@@ -34,6 +34,10 @@ data class ScanInfo(
 object BoxText {
     private val STRENGTH = Regex("""\b\d+([.,]\d+)?\s?(mg|mcg|µg|g|ml|iu)(\s?/\s?\d*([.,]\d+)?\s?(ml|g|doz))?(?![\p{L}])""", RegexOption.IGNORE_CASE)
     private val DATE = Regex("""(?<!\d)(0[1-9]|1[0-2])\s?[/.\-]\s?(20[2-4]\d)(?!\d)""")
+    /** Lens ve tıbbi cihaz kutuları: "EXP 2028-05-31". */
+    private val ISO_DATE = Regex("""(?<!\d)(20[2-4]\d)\s?[/.\-]\s?(0[1-9]|1[0-2])\s?[/.\-]\s?(0[1-9]|[12]\d|3[01])(?!\d)""")
+    /** Karekodun yazıyla basılı hali: "(17) 280531" (yıl, ay, gün). */
+    private val GS1_DATE = Regex("""\(\s?17\s?\)\s?:?\s?([2-4]\d)(0[1-9]|1[0-2])[0-3]\d(?!\d)""")
     /** Tarih, parti ve fiyat satırları ilaç adı olamaz. */
     private val NOT_NAME = Regex("""(?<![a-z])(s\.?k\.?t|son kul|exp|mfg|u\.?r\.?t|uretim|lot|parti no|seri no|p\.?s\.?f|karekod|gtin)(?![a-z])""")
     /** Eczane etiketindeki kullanım tarifi de ad değildir. */
@@ -140,8 +144,14 @@ object BoxText {
     const val LENS = "Lens"
     private val SUPPLIES = Regex("""(?<![a-z])(tibbi flaster|yara bandi|bandaj|sargi bezi|gazli bez|surgical tape|termometre|tibbi maske)""")
 
+    private val LENS_BRANDS = Regex("""(?<![a-z])(biofinity|acuvue|air ?optix|dailies|proclear|purevision|soflens|avaira|myday|clariti)""")
+    /** Lens kutusundaki ölçüler: taban eğrisi (BC) ve çap (DIA). */
+    private fun lensSizes(all: String) =
+        Regex("""(?<![a-z])bc(?![a-z])""").containsMatchIn(all) && Regex("""(?<![a-z])dia(?![a-z])""").containsMatchIn(all)
+
     fun form(lines: List<String>): String {
         val all = TurkishSearch.fold(lines.joinToString(" "))
+        if (LENS_BRANDS.containsMatchIn(all) || lensSizes(all)) return LENS
         // İlaçlı bantlarda doz ya da "transdermal" yazar; onlar malzeme sayılmaz.
         if (SUPPLIES.containsMatchIn(all) && "transdermal" !in all && strength(lines).isEmpty()) return SUPPLY
         return listOf(
@@ -161,8 +171,11 @@ object BoxText {
             val f = TurkishSearch.fold(line)
             ("urt" in f || "uretim" in f || "mfg" in f) && "skt" !in f && "exp" !in f
         }
-        .flatMap { DATE.findAll(it).toList() }
-        .map { it.groupValues[2] + it.groupValues[1] }
+        .flatMap { line ->
+            DATE.findAll(line).map { it.groupValues[2] + it.groupValues[1] }.toList() +
+                ISO_DATE.findAll(line).map { it.groupValues[1] + it.groupValues[2] } +
+                GS1_DATE.findAll(line).map { "20" + it.groupValues[1] + it.groupValues[2] }
+        }
         .maxOrNull()
         ?.let { it.substring(4) + "/" + it.substring(0, 4) } ?: ""
 
@@ -204,6 +217,8 @@ class ScanSession(private val isListed: (String) -> Boolean = { false }) {
         BoxText.expiry(texts).let { if (it.isNotEmpty()) dates[it] = (dates[it] ?: 0) + 1 }
         if (strength.isEmpty()) strength = BoxText.strength(texts)
         if (form.isEmpty()) form = BoxText.form(texts)
+        // Lens kutusunun bir yüzünde "salin solüsyonu" gibi yazılar olsa da lens sayılır.
+        if (BoxText.form(texts) == BoxText.LENS) form = BoxText.LENS
         ingredients += BoxText.ingredients(texts)
 
         val improved = mutableSetOf<String>()

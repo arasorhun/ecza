@@ -186,3 +186,7 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - "Lens takibi başlat": takıldığı günü geçmişe çevir; kartta geçen ve kalan gün doğru mu.
 - "Yeni lens taktım": tarih bugüne dönmeli, geçmişe yazmalı.
 - Deneme bildirimi: 2 haftalık seç, takıldığı günü 13 gün öncesi yap; yarın 10:00'da çalmalı.
+
+## 0.9.4.1 (lens kutusunu okutma)
+- Lens kutusunu okut: tür "Lens", son kullanma "EXP 2028-05-31" yazısından gelmeli.
+- Kayıtlı lenste tür "Lens" değilse "Bilgileri düzenle"den seçilince takip düğmesi görünmeli.

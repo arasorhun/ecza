@@ -73,7 +73,10 @@ fun LensSection(medicineId: String, userName: String) {
             }
         }
     }
-    BigOutlinedButton("👁 Lens takibi başlat") { adding = true }
+    // Henüz takip yoksa bu, ekrandaki en belirgin düğme olsun.
+    if (courses.none { it.medicineId == medicineId && !it.ended && Schedule.isLens(it.days) }) {
+        BigButton("👁 Lensi ne zaman taktınız?") { adding = true }
+    } else BigOutlinedButton("👁 Başka biri için takip ekle") { adding = true }
 
     if (adding || editing != null) {
         val records = intakes.filter { !it.cancelled && it.medicineId != HOME_MARK }
