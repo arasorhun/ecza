@@ -180,3 +180,9 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - "Reçete yenileme hatırlat": tarih seç, "Evet, kur". İlaç ekranında kart görünmeli.
 - Deneme: tarihi bugün seç, saat 10:00'dan önceyse o gün çalar; yarın seçilirse yarın 10:00'da.
 - Bildirimde "Yenilendi" kartı kaldırmalı.
+
+## 0.9.4 (kontakt lens) — bütün telefonlar güncellenmeli
+- Yeni kayıtta türü "Lens" seç, kutu ve son kullanma ekle.
+- "Lens takibi başlat": takıldığı günü geçmişe çevir; kartta geçen ve kalan gün doğru mu.
+- "Yeni lens taktım": tarih bugüne dönmeli, geçmişe yazmalı.
+- Deneme bildirimi: 2 haftalık seç, takıldığı günü 13 gün öncesi yap; yarın 10:00'da çalmalı.

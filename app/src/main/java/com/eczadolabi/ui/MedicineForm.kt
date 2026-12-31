@@ -38,7 +38,7 @@ import com.eczadolabi.drug.DrugRepository
 import com.eczadolabi.scan.BoxText
 import com.eczadolabi.scan.ScanInfo
 
-private val FORMS = listOf("Tablet", "Kapsül", "Şurup", "Damla", "Krem", "Sprey", BoxText.SUPPLY, "Diğer")
+private val FORMS = listOf("Tablet", "Kapsül", "Şurup", "Damla", "Krem", "Sprey", BoxText.SUPPLY, BoxText.LENS, "Diğer")
 
 @Composable
 fun MedicineForm(
@@ -234,7 +234,7 @@ fun MedicineForm(
             }
             BigOutlinedButton("+ Kutu ekle") { boxes = ArrayList(boxes + BoxDraft()) }
 
-            Text("Türü (flaster, bandaj gibi ilaç olmayanlar için “Malzeme”)")
+            Text("Türü (flaster, bandaj için “Malzeme”; kontakt lens için “Lens”)")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FORMS.forEach { option ->
                     FilterChip(

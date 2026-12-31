@@ -37,6 +37,13 @@ class ScheduleTest {
         )
     }
 
+    @Test fun lensBirGunOncedenBaslarGecikinceBirHaftaSurer() {
+        val all = Schedule.occurrences(start, -14, "10:00", 0, at(0, 0), at(40, 0), zone)
+        assertEquals(at(13, 10), all.first())
+        assertEquals(at(21, 10), all.last())
+        assertEquals(9, all.size)
+    }
+
     @Test fun baslangictanOnceHatirlatmaz() {
         assertEquals(listOf(at(0, 9)), Schedule.occurrences(start, 1, "09:00", 0, at(-3, 0), at(0, 12), zone))
     }

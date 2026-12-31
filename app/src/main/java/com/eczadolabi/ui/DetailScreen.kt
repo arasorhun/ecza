@@ -109,18 +109,20 @@ fun DetailScreen(
                 )
             }
             // Flaster gibi malzemeler içilmez.
-            if (medicine.form != BoxText.SUPPLY) IntakeSection(
+            val lens = medicine.form == BoxText.LENS
+            if (lens) LensSection(medicine.id, userName)
+            if (medicine.form != BoxText.SUPPLY && !lens) IntakeSection(
                 medicine.id, userName,
                 allExpired = item.boxes.isNotEmpty() && item.boxes.all { expiryState(it.expiry, LocalDate.now()) == ExpiryState.PAST },
             )
-            if (medicine.form != BoxText.SUPPLY) CourseSection(
+            if (medicine.form != BoxText.SUPPLY && !lens) CourseSection(
                 medicine.id, userName,
                 // Önce kutu onayı bitsin.
                 label = label.takeIf { scan == null && scanned == null },
                 onLabelUsed = onLabelUsed, onScanLabel = onScanLabel,
             )
             // Flaster gibi malzemelerin prospektüsü yoktur.
-            if (medicine.form != BoxText.SUPPLY) Button(
+            if (medicine.form != BoxText.SUPPLY && !lens) Button(
                 { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
                 Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
             ) { Text("Prospektüsü göster", style = MaterialTheme.typography.titleMedium) }

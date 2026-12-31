@@ -15,6 +15,12 @@ object Schedule {
     /** Yenileme gününden kaç gün önce hatırlatılır. */
     private val RENEWAL_BEFORE = longArrayOf(7, 3, 1, 0)
 
+    /** Kayıt lens takibiyse days eksi kullanım süresidir (-30 = aylık); startDay takıldığı gündür. */
+    fun isLens(days: Int): Boolean = days <= -2
+
+    /** Değiştirilmediyse bu kadar gün boyunca her gün yeniden hatırlatılır. */
+    private const val LENS_LATE_DAYS = 7L
+
     /** Yalnız öneri; kullanıcı değiştirip onaylar. */
     fun defaultTimes(perDay: Int): List<String> = when (perDay) {
         1 -> listOf("09:00")
@@ -36,6 +42,12 @@ object Schedule {
         startDay: Long, days: Int, times: String, taken: Int, after: Long, until: Long, zone: ZoneId,
     ): List<Long> {
         val list = parse(times)
+        if (isLens(days)) {
+            val change = startDay - days
+            return (-1L..LENS_LATE_DAYS).flatMap { offset ->
+                list.map { LocalDate.ofEpochDay(change + offset).atTime(it).atZone(zone).toInstant().toEpochMilli() }
+            }.filter { it > after && it <= until }.sorted()
+        }
         if (days == RENEWAL) return RENEWAL_BEFORE.flatMap { before ->
             list.map { LocalDate.ofEpochDay(startDay - before).atTime(it).atZone(zone).toInstant().toEpochMilli() }
         }.filter { it > after && it <= until }.sorted()

@@ -137,6 +137,7 @@ object BoxText {
 
     /** İlaç olmayan dolap malzemesi. */
     const val SUPPLY = "Malzeme"
+    const val LENS = "Lens"
     private val SUPPLIES = Regex("""(?<![a-z])(tibbi flaster|yara bandi|bandaj|sargi bezi|gazli bez|surgical tape|termometre|tibbi maske)""")
 
     fun form(lines: List<String>): String {

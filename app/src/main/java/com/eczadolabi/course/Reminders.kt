@@ -82,7 +82,7 @@ object Reminders {
         prefs(context).edit().putLong("remindedUntil", now).apply()
         for (course in mine(context)) {
             val renewal = course.days == Schedule.RENEWAL
-            val done = if (renewal) emptyList() else taken(context, course)
+            val done = if (renewal || Schedule.isLens(course.days)) emptyList() else taken(context, course)
             if (times(course, done.size, maxOf(from, course.updatedAt), now).isEmpty()) continue
             // Az önce "İçtim" denmişse yeniden sorma.
             if (done.any { now - it.takenAt < 60 * 60_000L }) continue
@@ -106,25 +106,35 @@ object Reminders {
             return Notification.Action.Builder(null, label, pending).build()
         }
         val renewal = course.days == Schedule.RENEWAL
+        val lens = Schedule.isLens(course.days)
+        val change = LocalDate.ofEpochDay(course.startDay - course.days)
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         manager.notify(
             course.id.hashCode(),
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle((if (renewal) "Reçete yenileme: " else "İlaç zamanı: ") + course.person)
+                .setContentTitle(when {
+                    renewal -> "Reçete yenileme: "
+                    lens -> "Lens değiştirme: "
+                    else -> "İlaç zamanı: "
+                } + course.person)
                 .setContentText(
                     "${medicine.name} ${medicine.strength}".trim() +
-                        if (renewal) " · " + LocalDate.ofEpochDay(course.startDay).format(date) else ""
+                        when {
+                            renewal -> " · " + LocalDate.ofEpochDay(course.startDay).format(date)
+                            lens -> " · " + change.format(date)
+                            else -> ""
+                        }
                 )
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(open)
-                .addAction(action(TAKE, if (renewal) "Yenilendi" else "İçtim"))
-                .addAction(action(SKIP, if (renewal) "Sonra" else "Atla"))
+                .addAction(action(TAKE, if (renewal) "Yenilendi" else if (lens) "Yeni lens taktım" else "İçtim"))
+                .addAction(action(SKIP, if (renewal || lens) "Sonra" else "Atla"))
                 .build(),
         )
     }
 
-    /** Bildirimdeki "İçtim" ya da "Yenilendi". */
+    /** Bildirimdeki "İçtim", "Yenilendi" ya da "Yeni lens taktım". */
     suspend fun take(context: Context, courseId: String) {
         val db = AppDatabase.get(context)
         val course = db.courses().find(courseId) ?: return
@@ -132,6 +142,14 @@ object Reminders {
         if (course.days == Schedule.RENEWAL) {
             val me = prefs(context).getString("deviceId", "").orEmpty()
             db.courses().upsert(course.copy(ended = true, updatedAt = now, updatedBy = me, version = course.version + 1))
+            return
+        }
+        if (Schedule.isLens(course.days)) {
+            val today = LocalDate.now().toEpochDay()
+            if (course.startDay == today) return
+            val me = prefs(context).getString("deviceId", "").orEmpty()
+            db.courses().upsert(course.copy(startDay = today, updatedAt = now, updatedBy = me, version = course.version + 1))
+            db.intakes().upsert(Intake(UUID.randomUUID().toString(), course.medicineId, course.person, now, false))
             return
         }
         val recent = taken(context, course).any { now - it.takenAt < 60_000 }
