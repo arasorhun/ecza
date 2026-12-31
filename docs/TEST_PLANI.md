@@ -170,3 +170,7 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - Etiketteki hasta kayıtlı kişiyse kendiliğinden seçili gelmeli.
 - Saate ve tarihe dokununca kaydırmalı seçici küçük pencerede açılmalı; yazılar kesilmemeli.
 - "Evet, kur" altta hep görünmeli.
+
+## 0.9.2.2 (çevrilen saat ve tarih)
+- Saat ve tarihler ortalı; parmakla çevrilince değişmeli, sayfa kaymamalı.
+- Dakika ekranda beşer döner; dokununca açılan pencerede tek tek.

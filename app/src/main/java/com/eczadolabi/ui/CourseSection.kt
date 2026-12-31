@@ -16,6 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -196,17 +203,56 @@ private fun CourseDialog(
                         FilterChip(times.size == n, { times = Schedule.defaultTimes(n) }, { Text("$n kez") }, Modifier.height(48.dp))
                     }
                 }
-                Text("Saatler (değiştirmek için dokunun)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    times.forEachIndexed { index, time ->
-                        OutlinedButton({ picking = index }, Modifier.heightIn(min = 56.dp), shape = MaterialTheme.shapes.medium) {
-                            Text(time, style = MaterialTheme.typography.headlineSmall)
+                Text("Saatler (parmağınızla çevirin)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                // Adımlar art arda gelebildiği için değer her seferinde listeden okunur.
+                fun turn(index: Int, hours: Int, fives: Int) {
+                    val parts = times[index].split(":").map { it.toInt() }
+                    var minute = parts[1]
+                    // Ekranda beşer dakika döner; tek dakika için dokunup açılan pencere kullanılır.
+                    if (fives > 0) minute = (minute / 5 * 5 + 5) % 60
+                    if (fives < 0) minute = ((minute + 4) / 5 * 5 + 55) % 60
+                    val hour = (parts[0] + hours + 24) % 24
+                    times = times.toMutableList().also { it[index] = "%02d:%02d".format(hour, minute) }
+                }
+                fun two(value: Int) = "%02d".format(value)
+                times.indices.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                        pair.forEach { index ->
+                            val hour = times[index].substringBefore(":").toInt()
+                            val minute = times[index].substringAfter(":").toInt()
+                            DrumFrame(Modifier.weight(1f, fill = false).widthIn(max = 180.dp)) {
+                                Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
+                                    Drum(
+                                        two((hour + 23) % 24), two(hour), two((hour + 1) % 24),
+                                        { turn(index, it, 0) }, { picking = index }, Modifier.width(64.dp),
+                                    )
+                                    Text(":", style = MaterialTheme.typography.headlineMedium)
+                                    Drum(
+                                        two((minute + 55) % 60), two(minute), two((minute + 5) % 60),
+                                        { turn(index, 0, it) }, { picking = index }, Modifier.width(64.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                    DateButton("Başlangıç", day(start), Modifier.weight(1f)) { picking = START }
-                    if (!endless) DateButton("Bitiş", day(end), Modifier.weight(1f)) { picking = END }
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                    DrumFrame(Modifier.weight(1f), "Başlangıç") {
+                        Drum(
+                            if (start > today - 30) day(start - 1) else "", day(start),
+                            if (start < today + 60) day(start + 1) else "",
+                            { start = (start + it).coerceIn(minOf(today - 30, start), today + 60); if (end < start) end = start },
+                            { picking = START }, Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (!endless) DrumFrame(Modifier.weight(1f), "Bitiş") {
+                        Drum(
+                            if (end > start) day(end - 1) else "", day(end),
+                            if (end < start + 180) day(end + 1) else "",
+                            { end = (end + it).coerceIn(start, maxOf(start + 180, end)) },
+                            { picking = END }, Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Sürekli kullanılacak", Modifier.weight(1f))
@@ -272,13 +318,48 @@ private fun CourseDialog(
 private const val START = -1
 private const val END = -2
 
+/** Tamburun çerçevesi; ortadaki iki çizgi seçili satırı gösterir. */
 @Composable
-private fun DateButton(title: String, value: String, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick, modifier.heightIn(min = 72.dp), shape = MaterialTheme.shapes.medium) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title)
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+private fun DrumFrame(modifier: Modifier, title: String = "", content: @Composable () -> Unit) {
+    OutlinedCard(modifier, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (title.isNotEmpty()) Text(title, fontWeight = FontWeight.Bold)
+            Text("▲", color = MaterialTheme.colorScheme.primary)
+            content()
+            Text("▼", color = MaterialTheme.colorScheme.primary)
         }
+    }
+}
+
+/** Parmakla yukarı aşağı çevrilen değer. Üstte önceki, altta sonraki soluk görünür; dokununca pencere açılır. */
+@Composable
+private fun Drum(
+    previous: String, current: String, next: String, onStep: (Int) -> Unit, onTap: () -> Unit, modifier: Modifier,
+) {
+    var drag by remember { mutableFloatStateOf(0f) }
+    val step = with(LocalDensity.current) { 36.dp.toPx() }
+    val state = rememberDraggableState { delta ->
+        drag += delta
+        while (drag >= step) { drag -= step; onStep(-1) }
+        while (drag <= -step) { drag += step; onStep(1) }
+    }
+    val faded = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+    Column(
+        modifier
+            .draggable(state, Orientation.Vertical, onDragStopped = { drag = 0f })
+            .clickable(onClick = onTap)
+            .clipToBounds()
+            .graphicsLayer { translationY = drag / 2 },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(previous, style = MaterialTheme.typography.titleMedium, color = faded, maxLines = 1)
+        HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.primary)
+        Text(
+            current, Modifier.padding(vertical = 4.dp), maxLines = 1,
+            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+        )
+        HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.primary)
+        Text(next, style = MaterialTheme.typography.titleMedium, color = faded, maxLines = 1)
     }
 }
 
