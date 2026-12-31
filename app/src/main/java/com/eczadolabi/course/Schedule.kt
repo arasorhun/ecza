@@ -9,6 +9,12 @@ object Schedule {
     /** Bitiş gününden sonra, eksik dozlar için en fazla bu kadar gün daha hatırlatılır. */
     private const val EXTRA_DAYS = 7L
 
+    /** Kür kaydında days bu değerse kayıt reçete yenilemedir; startDay yenileme günüdür. */
+    const val RENEWAL = -1
+
+    /** Yenileme gününden kaç gün önce hatırlatılır. */
+    private val RENEWAL_BEFORE = longArrayOf(7, 3, 1, 0)
+
     /** Yalnız öneri; kullanıcı değiştirip onaylar. */
     fun defaultTimes(perDay: Int): List<String> = when (perDay) {
         1 -> listOf("09:00")
@@ -30,6 +36,9 @@ object Schedule {
         startDay: Long, days: Int, times: String, taken: Int, after: Long, until: Long, zone: ZoneId,
     ): List<Long> {
         val list = parse(times)
+        if (days == RENEWAL) return RENEWAL_BEFORE.flatMap { before ->
+            list.map { LocalDate.ofEpochDay(startDay - before).atTime(it).atZone(zone).toInstant().toEpochMilli() }
+        }.filter { it > after && it <= until }.sorted()
         if (list.isEmpty() || until <= after || (days > 0 && taken >= total(days, times))) return emptyList()
         var day = maxOf(LocalDate.ofEpochDay(startDay), java.time.Instant.ofEpochMilli(after).atZone(zone).toLocalDate())
         var last = java.time.Instant.ofEpochMilli(until).atZone(zone).toLocalDate()

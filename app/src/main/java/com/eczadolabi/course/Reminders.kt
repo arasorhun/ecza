@@ -14,7 +14,10 @@ import com.eczadolabi.MainActivity
 import com.eczadolabi.data.db.AppDatabase
 import com.eczadolabi.data.db.Course
 import com.eczadolabi.data.db.Intake
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +30,7 @@ object Reminders {
     const val TAKE = "com.eczadolabi.TAKE"
     const val SKIP = "com.eczadolabi.SKIP"
     private const val DAY = 86_400_000L
+    private val date = DateTimeFormatter.ofPattern("d MMMM", Locale("tr", "TR"))
 
     private fun prefs(context: Context) = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
 
@@ -77,7 +81,8 @@ object Reminders {
         val from = maxOf(prefs(context).getLong("remindedUntil", now - 60_000), now - 2 * 3_600_000L)
         prefs(context).edit().putLong("remindedUntil", now).apply()
         for (course in mine(context)) {
-            val done = taken(context, course)
+            val renewal = course.days == Schedule.RENEWAL
+            val done = if (renewal) emptyList() else taken(context, course)
             if (times(course, done.size, maxOf(from, course.updatedAt), now).isEmpty()) continue
             // Az önce "İçtim" denmişse yeniden sorma.
             if (done.any { now - it.takenAt < 60 * 60_000L }) continue
@@ -100,26 +105,35 @@ object Reminders {
             )
             return Notification.Action.Builder(null, label, pending).build()
         }
+        val renewal = course.days == Schedule.RENEWAL
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         manager.notify(
             course.id.hashCode(),
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle("İlaç zamanı: ${course.person}")
-                .setContentText("${medicine.name} ${medicine.strength}".trim())
+                .setContentTitle((if (renewal) "Reçete yenileme: " else "İlaç zamanı: ") + course.person)
+                .setContentText(
+                    "${medicine.name} ${medicine.strength}".trim() +
+                        if (renewal) " · " + LocalDate.ofEpochDay(course.startDay).format(date) else ""
+                )
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(open)
-                .addAction(action(TAKE, "İçtim"))
-                .addAction(action(SKIP, "Atla"))
+                .addAction(action(TAKE, if (renewal) "Yenilendi" else "İçtim"))
+                .addAction(action(SKIP, if (renewal) "Sonra" else "Atla"))
                 .build(),
         )
     }
 
-    /** Bildirimdeki "İçtim". */
+    /** Bildirimdeki "İçtim" ya da "Yenilendi". */
     suspend fun take(context: Context, courseId: String) {
         val db = AppDatabase.get(context)
         val course = db.courses().find(courseId) ?: return
         val now = System.currentTimeMillis()
+        if (course.days == Schedule.RENEWAL) {
+            val me = prefs(context).getString("deviceId", "").orEmpty()
+            db.courses().upsert(course.copy(ended = true, updatedAt = now, updatedBy = me, version = course.version + 1))
+            return
+        }
         val recent = taken(context, course).any { now - it.takenAt < 60_000 }
         if (!recent) db.intakes().upsert(Intake(UUID.randomUUID().toString(), course.medicineId, course.person, now, false))
     }

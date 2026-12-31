@@ -43,7 +43,7 @@ import java.util.UUID
 import kotlinx.coroutines.launch
 
 private val dayFormat = DateTimeFormatter.ofPattern("d MMMM", Locale("tr", "TR"))
-private fun day(value: Long): String = LocalDate.ofEpochDay(value).format(dayFormat)
+internal fun day(value: Long): String = LocalDate.ofEpochDay(value).format(dayFormat)
 
 private fun summary(course: Course): String {
     val times = Schedule.parse(course.times).joinToString(", ")
@@ -73,7 +73,7 @@ fun CourseSection(
         }
     }
 
-    courses.filter { it.medicineId == medicineId && !it.ended }.forEach { course ->
+    courses.filter { it.medicineId == medicineId && !it.ended && it.days != Schedule.RENEWAL }.forEach { course ->
         val taken = intakes.count {
             !it.cancelled && it.medicineId == medicineId && it.person == course.person && it.takenAt >= course.createdAt
         }
@@ -90,6 +90,10 @@ fun CourseSection(
     }
     BigOutlinedButton("⏰ Hatırlatma kur") { adding = true }
     BigOutlinedButton("📷 Eczane etiketinden doldur", onScanLabel)
+    RenewalSection(
+        medicineId, personName(userName), deviceId, courses.filter { it.medicineId == medicineId && !it.ended },
+        intakes.filter { !it.cancelled && it.medicineId != HOME_MARK }, ::save,
+    ) { if (Build.VERSION.SDK_INT >= 33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) }
 
     ending?.let { course ->
         AlertDialog(
@@ -168,9 +172,8 @@ private fun CourseDialog(
 
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding()) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Hatırlatma", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -271,8 +274,6 @@ private fun CourseDialog(
                         Text(summaryText)
                     }
                 }
-            }
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (Schedule.parse(joined).size < times.size) Text("İki saat aynı olamaz.", color = MaterialTheme.colorScheme.error)
                 else BigButton("Evet, kur") {
                     val now = System.currentTimeMillis()
@@ -284,8 +285,8 @@ private fun CourseDialog(
                         )
                     )
                 }
-                BigOutlinedButton("Vazgeç", onClose)
-            }
+                BigOutlinedButton("Vazgeç, kurma", onClose)
+                Spacer(Modifier.height(48.dp))
             }
         }
 
@@ -320,7 +321,7 @@ private const val END = -2
 
 /** Tamburun çerçevesi; ortadaki iki çizgi seçili satırı gösterir. */
 @Composable
-private fun DrumFrame(modifier: Modifier, title: String = "", content: @Composable () -> Unit) {
+internal fun DrumFrame(modifier: Modifier, title: String = "", content: @Composable () -> Unit) {
     OutlinedCard(modifier, shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (title.isNotEmpty()) Text(title, fontWeight = FontWeight.Bold)
@@ -333,7 +334,7 @@ private fun DrumFrame(modifier: Modifier, title: String = "", content: @Composab
 
 /** Parmakla yukarı aşağı çevrilen değer. Üstte önceki, altta sonraki soluk görünür; dokununca pencere açılır. */
 @Composable
-private fun Drum(
+internal fun Drum(
     previous: String, current: String, next: String, onStep: (Int) -> Unit, onTap: () -> Unit, modifier: Modifier,
 ) {
     var drag by remember { mutableFloatStateOf(0f) }

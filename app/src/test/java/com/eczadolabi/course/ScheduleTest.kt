@@ -29,6 +29,14 @@ class ScheduleTest {
         assertEquals(1, Schedule.occurrences(start, 0, "09:00", 500, at(100, 0), at(100, 23), zone).size)
     }
 
+    @Test fun yenilemeYediUcBirGunOnceVeGunundeHatirlatir() {
+        val date = start + 10
+        assertEquals(
+            listOf(at(3, 10), at(7, 10), at(9, 10), at(10, 10)),
+            Schedule.occurrences(date, Schedule.RENEWAL, "10:00", 0, at(0, 0), at(30, 0), zone),
+        )
+    }
+
     @Test fun baslangictanOnceHatirlatmaz() {
         assertEquals(listOf(at(0, 9)), Schedule.occurrences(start, 1, "09:00", 0, at(-3, 0), at(0, 12), zone))
     }

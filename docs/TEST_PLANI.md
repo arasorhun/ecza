@@ -174,3 +174,9 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 ## 0.9.2.2 (çevrilen saat ve tarih)
 - Saat ve tarihler ortalı; parmakla çevrilince değişmeli, sayfa kaymamalı.
 - Dakika ekranda beşer döner; dokununca açılan pencerede tek tek.
+
+## 0.9.3 (reçete yenileme) — bütün telefonlar güncellenmeli
+- Hatırlatma ekranının sonunda "Vazgeç, kurma" görünmeli.
+- "Reçete yenileme hatırlat": tarih seç, "Evet, kur". İlaç ekranında kart görünmeli.
+- Deneme: tarihi bugün seç, saat 10:00'dan önceyse o gün çalar; yarın seçilirse yarın 10:00'da.
+- Bildirimde "Yenilendi" kartı kaldırmalı.
