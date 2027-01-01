@@ -30,8 +30,9 @@ fun allergyMatches(medicine: Medicine, barcodes: List<String>): Map<String, List
     val records = courses.filter { it.isAllergy && it.allergies.isNotEmpty() }
     if (records.isEmpty()) return emptyMap()
     val drugs = remember { DrugRepository.get(context) }
-    val atc = barcodes.firstNotNullOfOrNull { drugs.db.byBarcode(it) }?.atc.orEmpty()
-    return records.associate { it.person to Allergy.matches(it.allergies, medicine.name, medicine.ingredient, atc) }
+    val atc = drugs.db.atcOf(barcodes, medicine.name, medicine.ingredient)
+    val listed = barcodes.firstNotNullOfOrNull { drugs.db.byBarcode(it) }?.realIngredient.orEmpty()
+    return records.associate { it.person to Allergy.matches(it.allergies, medicine.name, "${medicine.ingredient} $listed", atc) }
         .filterValues { it.isNotEmpty() }
 }
 
@@ -69,7 +70,10 @@ fun AllergyDialog(person: String, current: List<String>, onClose: () -> Unit) {
     val db = remember { AppDatabase.get(context) }
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf(current.filter { it in Allergy.common }.toSet()) }
-    var other by remember { mutableStateOf(current.filterNot { it in Allergy.common }.joinToString(", ")) }
+    var extra by remember { mutableStateOf(current.filterNot { it in Allergy.common }) }
+    var other by remember { mutableStateOf("") }
+    val drugs = remember { DrugRepository.get(context) }
+    val suggestions = remember(other) { drugs.db.allergySuggestions(other) }
 
     fun save(list: List<String>) {
         val deviceId = context.getSharedPreferences("sync", 0).getString("deviceId", "").orEmpty()
@@ -89,13 +93,19 @@ fun AllergyDialog(person: String, current: List<String>, onClose: () -> Unit) {
                         FilterChip(name in chosen, { chosen = if (name in chosen) chosen - name else chosen + name }, { Text(name) }, Modifier.height(48.dp))
                     }
                 }
-                OutlinedTextField(other, { other = it.take(120) }, Modifier.fillMaxWidth(), label = { Text("Başka (etken madde, virgülle)") })
+                extra.forEach { item ->
+                    InputChip(true, { extra = extra - item }, { Text("$item  ✕") }, Modifier.height(48.dp))
+                }
+                OutlinedTextField(other, { other = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Başka: ilaç ya da etken madde") })
+                suggestions.forEach { (label, value) ->
+                    OutlinedButton({ extra = (extra + value).distinct(); other = "" }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(label) }
+                }
                 Text("Uyarı çıkmaması ilacın güvenli olduğu anlamına gelmez.")
             }
         },
         confirmButton = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigButton("Kaydet") { save(chosen.toList() + other.split(",").map { it.trim() }.filter { it.isNotEmpty() }) }
+                BigButton("Kaydet") { save(chosen.toList() + (extra + other.split(",").map { it.trim() }.filter { it.isNotEmpty() }).distinct()) }
                 BigOutlinedButton("Alerji yok") { save(emptyList()) }
             }
         },

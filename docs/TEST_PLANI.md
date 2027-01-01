@@ -218,3 +218,9 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 2. Ana sayfada "Bugünkü ilaçlar": saat, kişi, ilaç; geçen saat "gecikti".
 3. Açılışta alerji sorusu; Ayarlar > İlaç kullananlar'dan değiştirme.
 4. Alerjiyle eşleşen ilaçta uyarı ve "İçtim"de onay sorusu.
+
+## 0.9.9
+1. Kutu eklerken adet bilinmese de "kullanıldı mı" sorulur.
+2. Saat kurulu telefonda izin penceresi; alarm kilitliyken ve açıkken tam ekran, sesli.
+3. Ana sayfada bugünkü ilaçlar en üstte, en çok iki satır.
+4. Alerji "Başka" alanında öneri listesi.

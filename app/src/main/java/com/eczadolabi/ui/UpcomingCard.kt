@@ -42,11 +42,12 @@ fun UpcomingCard(items: List<Item>, onOpen: (String) -> Unit) {
     }.sortedBy { it.first }
     if (rows.isEmpty()) return
 
+    var all by remember { mutableStateOf(false) }
     val clock = DateTimeFormatter.ofPattern("HH:mm")
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("⏰ Bugünkü ilaçlar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            rows.forEach { (at, course) ->
+            (if (all) rows else rows.take(2)).forEach { (at, course) ->
                 val late = at < now
                 Column(Modifier.fillMaxWidth().clickable { onOpen(course.medicineId) }.padding(vertical = 4.dp)) {
                     Text(
@@ -57,6 +58,7 @@ fun UpcomingCard(items: List<Item>, onOpen: (String) -> Unit) {
                     Text(names.getValue(course.medicineId))
                 }
             }
+            if (rows.size > 2) BigOutlinedButton(if (all) "Daha az göster" else "+ ${rows.size - 2} saat daha") { all = !all }
         }
     }
 }

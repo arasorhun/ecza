@@ -16,6 +16,7 @@ data class Drug(val barcode: String, val name: String, val ingredient: String, v
         get() = ingredient.takeUnless { it.lowercase().startsWith("other") || "combination" in it.lowercase() }.orEmpty()
 }
 
+private val SUBSTANCE_SPLIT = Regex("""[,/+;]| ve """)
 private val PACK_IN_BRACKETS = Regex("""\s*\(\s*\d+[^()]*\)\s*$""")
 private val PACK_AFTER_COMMA = Regex("""\s*,\s*\d+\s*(ADET|TABLET|TB|KAPSÜL|KAPSUL|FİLM|FILM|DRAJE|FLAKON|AMPUL|SAŞE|SASE|POŞET|POSET|ML|G|GR)\b.*$""", RegexOption.IGNORE_CASE)
 
@@ -45,6 +46,34 @@ class DrugDb(val drugs: List<Drug>) {
             .distinctBy { it.shortName }
             .take(limit)
             .toList()
+    }
+
+    private val substances by lazy {
+        drugs.asSequence().flatMap { substancesOf(it) }.distinctBy { TurkishSearch.fold(it) }
+            .map { TurkishSearch.fold(it) to it }.toList()
+    }
+
+    /** Alerji yazarken öneri: (listede görünen, kaydedilecek etken madde). İlaç adı yazılırsa etken maddeleri gelir. */
+    fun allergySuggestions(query: String, limit: Int = 6): List<Pair<String, String>> {
+        val q = TurkishSearch.fold(query.trim())
+        if (q.length < 3) return emptyList()
+        val direct = substances.filter { q in it.first }
+            .sortedWith(compareBy({ !it.first.startsWith(q) }, { it.first.length }))
+            .map { it.second to it.second }
+        val byName = search(query).flatMap { drug ->
+            substancesOf(drug).map { "${drug.shortName.substringBefore(' ')} → $it" to it }
+        }
+        return (direct.take(limit / 2) + byName + direct.drop(limit / 2)).distinctBy { TurkishSearch.fold(it.second) }.take(limit)
+    }
+
+    private fun substancesOf(drug: Drug): List<String> = drug.realIngredient.split(SUBSTANCE_SPLIT).map { part ->
+        val words = part.trim().split(" ").filter { it.isNotBlank() }
+        words.dropLastWhile { TurkishSearch.fold(it) in salts }.ifEmpty { words }.joinToString(" ")
+    }.filter { it.length >= 3 }
+
+    private val salts by lazy {
+        listOf("hcl", "hidroklorür", "hidroklorid", "trihidrat", "monohidrat", "dihidrat", "maleat", "sodyum", "potasyum", "mesilat", "besilat", "sitrat", "fumarat")
+            .map { TurkishSearch.fold(it) }.toSet()
     }
 
     /**

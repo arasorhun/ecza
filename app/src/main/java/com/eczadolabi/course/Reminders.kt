@@ -8,7 +8,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import com.eczadolabi.MainActivity
 import com.eczadolabi.data.Allergy
@@ -35,6 +38,7 @@ object Reminders {
     const val SKIP = "com.eczadolabi.SKIP"
     const val SNOOZE = "com.eczadolabi.SNOOZE"
     const val AGAIN = "com.eczadolabi.AGAIN"
+    private const val ALARM_CHANNEL = "medicine-alarm"
     private const val SNOOZE_MILLIS = 8 * 60_000L
     private const val DAY = 86_400_000L
     private val date = DateTimeFormatter.ofPattern("d MMMM", Locale("tr", "TR"))
@@ -120,12 +124,30 @@ object Reminders {
             val db = AppDatabase.get(context)
             val list = db.courses().all().firstOrNull { it.isAllergy && it.person == course.person }?.allergies.orEmpty()
             val drugs = DrugRepository.get(context)
-            val atc = db.boxes().of(medicine.id).firstNotNullOfOrNull { drugs.db.byBarcode(it.barcode) }?.atc.orEmpty()
-            if (Allergy.matches(list, medicine.name, medicine.ingredient, atc).isEmpty()) "" else "⚠ Alerji uyarısı · "
+            val codes = db.boxes().of(medicine.id).map { it.barcode }
+            val atc = drugs.db.atcOf(codes, medicine.name, medicine.ingredient)
+            val listed = codes.firstNotNullOfOrNull { drugs.db.byBarcode(it) }?.realIngredient.orEmpty()
+            if (Allergy.matches(list, medicine.name, "${medicine.ingredient} $listed", atc).isEmpty()) "" else "⚠ Alerji uyarısı · "
         }
+        // İlaç saati alarm gibi çalar; reçete ve lens sıradan bildirimdir.
+        val alarm = !renewal && !lens
+        if (alarm) manager.createNotificationChannel(
+            NotificationChannel(ALARM_CHANNEL, "İlaç alarmı", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                )
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 800, 600, 800, 600)
+            }
+        )
+        val screen = Intent(context, AlarmActivity::class.java).setData(Uri.parse("ecza://course/${course.id}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val full = PendingIntent.getActivity(context, 0, screen, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         manager.notify(
             course.id.hashCode(),
-            Notification.Builder(context, CHANNEL)
+            Notification.Builder(context, if (alarm) ALARM_CHANNEL else CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setContentTitle(when {
                     renewal -> "Reçete yenileme: "
@@ -140,12 +162,17 @@ object Reminders {
                             else -> ""
                         }
                 )
-                .setCategory(Notification.CATEGORY_REMINDER)
-                .setContentIntent(open)
+                .setCategory(if (alarm) Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
+                .setContentIntent(if (alarm) full else open)
+                .apply { if (alarm) setFullScreenIntent(full, true) }
                 .addAction(action(TAKE, if (renewal) "Yenilendi" else if (lens) "Yeni lens taktım" else "İçtim"))
                 .addAction(if (renewal || lens) action(SKIP, "Sonra") else action(SNOOZE, "Ertele (8 dk)"))
-                .build(),
+                .build()
+                // Bir şeye dokunulana kadar çalsın.
+                .apply { if (alarm) flags = flags or Notification.FLAG_INSISTENT },
         )
+        // İzin verildiyse telefon kullanılırken de tam ekran açılır.
+        if (alarm && Settings.canDrawOverlays(context)) runCatching { context.startActivity(screen) }
     }
 
     /** 8 dakika sonra aynı hatırlatmayı yeniden gösterir. */

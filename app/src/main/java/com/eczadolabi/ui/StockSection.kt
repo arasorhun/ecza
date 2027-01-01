@@ -87,16 +87,17 @@ fun StockSection(item: Item, listed: Int, askFull: Boolean, onAskedFull: () -> U
 
     // Yeni kutu eklendiyse dolu olup olmadığı sorulur.
     val boxSize = stock?.capacity?.takeIf { it > 0 } ?: listed
-    if (askFull && boxSize > 0) AlertDialog(
+    if (askFull) AlertDialog(
         onDismissRequest = onAskedFull,
         title = { Text("Yeni kutudan hiç kullanıldı mı?") },
-        text = { Text("Bir kutuda $boxSize adet görünüyor.") },
+        text = { Text(if (boxSize > 0) "Bir kutuda $boxSize adet görünüyor." else "Bir kutuda kaç adet olduğu henüz girilmedi.") },
         confirmButton = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigButton("Hayır, kutu dolu") {
                     onAskedFull()
                     // Sayı zaten tutuluyorsa dolu kutu kendiliğinden eklenir.
-                    if (stock == null || stock.count < 0) {
+                    if (boxSize == 0) editing = true
+                    else if (stock == null || stock.count < 0) {
                         if (item.boxes.size == 1) scope.launch {
                             db.saveStock(id, boxSize, boxSize, stock?.perUse ?: 0, deviceId)
                         } else editing = true

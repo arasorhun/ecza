@@ -75,6 +75,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
             if (me != null && me.cabinetId.isNotEmpty()) UpdateQuestion()
             if (me != null && me.key.isNotEmpty()) BackgroundSetup()
             if (me != null && me.cabinetId.isNotEmpty()) AllergyAsk(me.name)
+            if (me != null) AlarmPermission()
             when {
                 !profileState.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 me == null -> Welcome(

@@ -112,6 +112,7 @@ fun Home(
             if (drugStatus.broken.isNotEmpty()) BrokenNotice(drugStatus)
         }
         item { homeCard() }
+        item { UpcomingCard(all, onOpen) }
         item {
             Card(
                 onClick = { onList(Filter.ALL) },
@@ -120,13 +121,14 @@ fun Home(
                 colors = CardDefaults.cardColors(containerColor = DeepBlue, contentColor = Color.White),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(BrightBlue, DeepBlue))).padding(24.dp),
+                    Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(BrightBlue, DeepBlue))).padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PillMark(Modifier.size(64.dp))
-                    Spacer(Modifier.width(24.dp))
+                    PillMark(Modifier.size(40.dp))
+                    Spacer(Modifier.width(16.dp))
+                    Text("${all.count { it.medicine.form != BoxText.SUPPLY }}", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("${all.count { it.medicine.form != BoxText.SUPPLY }}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
                         Text("kayıtlı ilaç çeşidi", style = MaterialTheme.typography.titleMedium)
                         val supplies = all.count { it.medicine.form == BoxText.SUPPLY }
                         if (supplies > 0) Text("+ $supplies malzeme")
@@ -147,7 +149,6 @@ fun Home(
                 Text("Yeni ilaç ekle", style = MaterialTheme.typography.titleMedium)
             }
         }
-        item { UpcomingCard(all, onOpen) }
         if (running.isNotEmpty()) {
             item { Text("Azalan kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             // Aynı ilaç aşağıda da olabilir; liste anahtarı ayrı olmalı.
@@ -206,11 +207,14 @@ private fun Count(
     count: Int, label: String, icon: ImageVector, accent: Color, background: Color, modifier: Modifier, onClick: () -> Unit,
 ) {
     Card(onClick, modifier, colors = CardDefaults.cardColors(containerColor = background, contentColor = Color(0xFF17202E))) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(40.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color.White)
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = Color.White)
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("$count", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             }
-            Text("$count", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(label, maxLines = 2, minLines = 2)
         }
     }
