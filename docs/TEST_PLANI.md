@@ -190,3 +190,12 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 ## 0.9.4.1 (lens kutusunu okutma)
 - Lens kutusunu okut: tür "Lens", son kullanma "EXP 2028-05-31" yazısından gelmeli.
 - Kayıtlı lenste tür "Lens" değilse "Bilgileri düzenle"den seçilince takip düğmesi görünmeli.
+
+## 0.9.5 (stok) — bütün telefonlar güncellenmeli
+- Lens kaydında "Adet bilgisi gir": kalan 6, her takışta 2 (iki göz) seç. "Yeni lens taktım" deyince 4 olmalı.
+- Geçmişten "İptal et" deyince sayı geri gelmeli.
+- Kalan 2 olunca ana sayfada "Azalan kutular" altında görünmeli.
+- Her kullanım miktarı boşsa "İçtim" sayıyı düşürmemeli.
+- Lens ya da hap kutusunu okutunca "Bir kutuda N adet" gelmeli.
+- Sayılar diğer telefona geçmeli.
+- Lens kutusunun numaralı yüzünü okutunca PWR, BC, DIA gelmeli; kutuyla karşılaştır.

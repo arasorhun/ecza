@@ -29,6 +29,8 @@ data class ScanInfo(
     val stable: Boolean = false,
     /** Kutuya yapıştırılmış eczane etiketi. */
     val label: LabelInfo? = null,
+    /** Kutunun üstünde yazan adet; okunamadıysa 0. */
+    val count: Int = 0,
 )
 
 object BoxText {
@@ -149,6 +151,46 @@ object BoxText {
     private fun lensSizes(all: String) =
         Regex("""(?<![a-z])bc(?![a-z])""").containsMatchIn(all) && Regex("""(?<![a-z])dia(?![a-z])""").containsMatchIn(all)
 
+    private val COUNT = Regex("""(?<![\d.,])(\d{1,3})\s?(film kapli |enterik kapli |kapli |efervesan |cigneme |yumusak |sert )?(tablet|kapsul|draje|sase|adet|lens)""")
+    private val LENS_COUNT = Regex("""\(\s?(3|6|30|90)\s?\)""")
+
+    /** "20 film kaplı tablet", "Biofinity (6)" → kutudaki adet; yoksa 0. */
+    fun count(lines: List<String>): Int {
+        val folded = lines.map { TurkishSearch.fold(it) }
+        if (form(lines) == LENS) {
+            folded.filter { LENS_BRANDS.containsMatchIn(it) }
+                .firstNotNullOfOrNull { LENS_COUNT.find(it) }?.let { return it.groupValues[1].toInt() }
+        }
+        // Eczane etiketindeki "1 tablet" gibi tarifler kutu adedi değildir.
+        return folded.filterNot { DOSING.containsMatchIn(it) }
+            .firstNotNullOfOrNull { line -> COUNT.find(line)?.groupValues?.get(1)?.toInt()?.takeIf { it >= 4 } } ?: 0
+    }
+
+    private val POWER = Regex("""(?<![\d.,])([+\-–−])\s?(\d{1,2})[.,](\d{2})(?!\d)""")
+    private val BASE_CURVE = Regex("""(?<![\d.,+\-–−])([789])[.,](\d)(?!\d)""")
+    private val DIAMETER = Regex("""(?<![\d.,+\-–−])(1[345])[.,](\d)(?!\d)""")
+    private val AXIS = Regex("""(?<![a-z])ax(is)?\s?:?\s?(\d{1,3})(?!\d)""")
+
+    /** Lens kutusundaki numaralar: PWR (derece), torik lenste CYL ve AXIS, BC, DIA (çap). */
+    fun lensSpecs(lines: List<String>): Map<String, String> {
+        val all = lines.joinToString("\n")
+        val folded = TurkishSearch.fold(all)
+        val powers = POWER.findAll(all)
+            .map { (if (it.groupValues[1] == "+") "+" else "-") + it.groupValues[2] + "." + it.groupValues[3] }.toList()
+        val specs = LinkedHashMap<String, String>()
+        powers.firstOrNull()?.let { specs["PWR"] = it }
+        if ("cyl" in folded) {
+            powers.getOrNull(1)?.let { specs["CYL"] = it }
+            AXIS.find(folded)?.let { specs["AXIS"] = it.groupValues[2] }
+        }
+        BASE_CURVE.find(all)?.let { specs["BC"] = it.groupValues[1] + "." + it.groupValues[2] }
+        DIAMETER.find(all)?.let { specs["DIA"] = it.groupValues[1] + "." + it.groupValues[2] }
+        return specs
+    }
+
+    fun specText(specs: Map<String, String>): String =
+        listOf("PWR", "CYL", "AXIS", "BC", "DIA").mapNotNull { key -> specs[key]?.let { "$key $it" } }.joinToString(" · ")
+
     fun form(lines: List<String>): String {
         val all = TurkishSearch.fold(lines.joinToString(" "))
         if (LENS_BRANDS.containsMatchIn(all) || lensSizes(all)) return LENS
@@ -207,6 +249,8 @@ class ScanSession(private val isListed: (String) -> Boolean = { false }) {
     private var strength = ""
     private val ingredients = LinkedHashSet<String>()
     private var form = ""
+    private var count = 0
+    private val specs = HashMap<String, HashMap<String, Int>>()
     private val dates = HashMap<String, Int>()
     private val labels = LabelVotes()
 
@@ -220,6 +264,11 @@ class ScanSession(private val isListed: (String) -> Boolean = { false }) {
         // Lens kutusunun bir yüzünde "salin solüsyonu" gibi yazılar olsa da lens sayılır.
         if (BoxText.form(texts) == BoxText.LENS) form = BoxText.LENS
         ingredients += BoxText.ingredients(texts)
+        if (count == 0) count = BoxText.count(texts)
+        if (BoxText.form(texts) == BoxText.LENS) BoxText.lensSpecs(texts).forEach { (key, value) ->
+            val votes = specs.getOrPut(key) { HashMap() }
+            votes[value] = (votes[value] ?: 0) + 1
+        }
 
         val improved = mutableSetOf<String>()
         // Kutuda ad genellikle en büyük yazıdır.
@@ -265,9 +314,14 @@ class ScanSession(private val isListed: (String) -> Boolean = { false }) {
             name = first?.name ?: "",
             ingredient = ingredients.take(3).joinToString(" + "),
             alternatives = top.drop(1).map { it.name },
-            strength = strength, form = form, expiry = expiry(),
+            // Lenste "doz" yerine numaralar; her biri en çok okunan değer.
+            strength = if (form == BoxText.LENS) {
+                BoxText.specText(specs.mapValues { votes -> votes.value.maxByOrNull { it.value }!!.key })
+            } else strength,
+            form = form, expiry = expiry(),
             stable = (first?.seen ?: 0) >= 3,
             label = labels.result(),
+            count = count,
         )
     }
 }

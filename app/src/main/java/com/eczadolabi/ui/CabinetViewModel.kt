@@ -17,6 +17,7 @@ import com.eczadolabi.data.MedicineDraft
 import com.eczadolabi.data.MedicineRepository
 import com.eczadolabi.data.Profile
 import com.eczadolabi.data.db.AppDatabase
+import com.eczadolabi.data.rememberCapacity
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -32,6 +33,29 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
     /** Kameradan gelen, henüz kaydedilmemiş okuma. */
     var scan: ScanInfo? = null
     var scanPicture: Bitmap? = null
+
+    /** Kameranın kutuda okuduğu adet; kayıt sırasında ilaca yazılır. */
+    var capacity = 0
+
+    fun rememberCapacity(medicineId: String, count: Int) {
+        val app = getApplication<Application>()
+        val deviceId = app.getSharedPreferences("sync", 0).getString("deviceId", "").orEmpty()
+        viewModelScope.launch { AppDatabase.get(app).rememberCapacity(medicineId, count, deviceId) }
+    }
+
+    /** Kutu eklerken okunan lens numarası, kayıtta yoksa yazılır. */
+    fun fillStrength(medicineId: String, strength: String) {
+        val app = getApplication<Application>()
+        val deviceId = app.getSharedPreferences("sync", 0).getString("deviceId", "").orEmpty()
+        viewModelScope.launch {
+            val dao = AppDatabase.get(app).medicines()
+            val old = dao.find(medicineId) ?: return@launch
+            if (strength.isEmpty() || old.strength.isNotEmpty()) return@launch
+            dao.upsert(
+                old.copy(strength = strength, updatedAt = System.currentTimeMillis(), updatedBy = deviceId, version = old.version + 1)
+            )
+        }
+    }
 
     fun clearScan() {
         scan = null
@@ -61,10 +85,14 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile, onSaved: (String) -> Unit = {}) {
         val picture = scanPicture.takeIf { usePhoto }
+        val found = capacity
+        capacity = 0
         clearScan()
         viewModelScope.launch {
             val name = picture?.let { withContext(Dispatchers.IO) { photos.save(it) } }
-            onSaved(repo.save(id, draft, name, profile))
+            val saved = repo.save(id, draft, name, profile)
+            rememberCapacity(saved, found)
+            onSaved(saved)
         }
     }
 

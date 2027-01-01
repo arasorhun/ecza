@@ -87,6 +87,8 @@ fun Home(
     val past = all.count { it.has(ExpiryState.PAST) }
     val attention = all.filter { it.has(ExpiryState.PAST) || it.has(ExpiryState.SOON) }
         .sortedBy { parseExpiry(it.nearest) }
+    val warnings = stockWarnings(all)
+    val running = all.filter { it.medicine.id in warnings }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp),
@@ -143,6 +145,13 @@ fun Home(
                 Icon(Icons.Filled.Add, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Yeni ilaç ekle", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        if (running.isNotEmpty()) {
+            item { Text("Azalan kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            // Aynı ilaç aşağıda da olabilir; liste anahtarı ayrı olmalı.
+            items(running, key = { "az:" + it.medicine.id }) {
+                MedicineCard(it, warnings[it.medicine.id].orEmpty()) { onOpen(it.medicine.id) }
             }
         }
         if (attention.isNotEmpty()) {
@@ -322,7 +331,7 @@ private fun Empty(text: String) {
 }
 
 @Composable
-private fun MedicineCard(item: Item, onClick: () -> Unit) {
+private fun MedicineCard(item: Item, warning: String = "", onClick: () -> Unit) {
     val medicine = item.medicine
     Card(
         onClick = onClick,
@@ -353,6 +362,7 @@ private fun MedicineCard(item: Item, onClick: () -> Unit) {
                 val details = listOf(medicine.home, medicine.form, "${item.boxes.size} kutu").filter { it.isNotEmpty() }.joinToString(" · ")
                 Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(text, color = if (color == Green) MaterialTheme.colorScheme.onSurfaceVariant else color)
+                if (warning.isNotEmpty()) Text(warning, color = Red, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.size(12.dp).background(color, CircleShape))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

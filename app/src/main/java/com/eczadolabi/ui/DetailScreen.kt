@@ -71,7 +71,10 @@ fun DetailScreen(
         } else {
             val brand = lookup(read.barcode)?.shortName?.substringBefore(' ').orEmpty()
             warning = if (brand.isNotEmpty() && BoxText.key(brand) !in BoxText.key(medicine.name))
-                "Dikkat: okunan barkod listede “$brand” olarak görünüyor." else ""
+                "Dikkat: okunan barkod listede “$brand” olarak görünüyor."
+            else if (read.form == BoxText.LENS && read.strength.isNotEmpty() && medicine.strength.isNotEmpty() &&
+                read.strength != medicine.strength
+            ) "Dikkat: okunan numara “${read.strength}”, kayıttaki “${medicine.strength}”." else ""
             scanned = BoxDraft(expiry = read.expiry, barcode = read.barcode, serial = read.serial)
         }
         onScanUsed()
@@ -126,6 +129,8 @@ fun DetailScreen(
                 { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
                 Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
             ) { Text("Prospektüsü göster", style = MaterialTheme.typography.titleMedium) }
+
+            if (medicine.form != BoxText.SUPPLY) StockSection(item)
 
             Text("Kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (item.boxes.isNotEmpty()) Text(

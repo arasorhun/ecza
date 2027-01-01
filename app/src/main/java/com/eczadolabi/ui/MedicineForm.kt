@@ -201,7 +201,7 @@ fun MedicineForm(
                 val listed = boxes.mapNotNull { drugs.db.byBarcode(it.barcode) }.distinctBy { it.shortName }
                 matches = listed.ifEmpty { drugs.db.similar(name, strength) }
             }
-            Field("Doz (ör. 500 mg)", strength, KeyboardCapitalization.None) { strength = it }
+            Field(if (form == BoxText.LENS) "Derece (PWR), BC, çap (DIA)" else "Doz (ör. 500 mg)", strength, KeyboardCapitalization.None) { strength = it }
 
             Text("Kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             boxes.forEachIndexed { index, box ->

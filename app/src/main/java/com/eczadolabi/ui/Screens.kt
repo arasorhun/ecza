@@ -164,6 +164,12 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         fixedName = if (route == SCAN && !scanFromForm) "" else cabinet.scanName,
                         onDone = { info, picture, own ->
                             cabinet.scan = info
+                            // Kayıtlı ilaca kutu eklerken hemen, yeni ilaçta kaydederken yazılır.
+                            if (route.startsWith(ADD_BOX)) {
+                                val target = route.removePrefix(ADD_BOX)
+                                cabinet.rememberCapacity(target, info.count)
+                                if (info.form == com.eczadolabi.scan.BoxText.LENS) cabinet.fillStrength(target, info.strength)
+                            } else cabinet.capacity = info.count
                             cabinet.label = info.label
                             cabinet.labelFor = when {
                                 route.startsWith(ADD_BOX) -> route.removePrefix(ADD_BOX)
@@ -227,6 +233,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         me, shown, sync,
                         onAdd = {
                             cabinet.clearScan()
+                            cabinet.capacity = 0
                             cabinet.label = null
                             forms.removeState(NEW)
                             scanFromForm = false
