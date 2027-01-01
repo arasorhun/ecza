@@ -47,7 +47,7 @@ fun stockPerBox(item: Item): Map<String, String> {
     if (item.boxes.size < 2) return emptyMap()
     val uses = intakes.filter { !it.cancelled && it.medicineId == id }.map { it.takenAt }
     val left = stock.remaining(uses, item.boxes.map { it.createdAt }) ?: return emptyMap()
-    val sorted = item.boxes.sortedBy { parseExpiry(it.expiry) ?: java.time.LocalDate.MAX }
+    val sorted = item.boxes.sortedBy { parseExpiry(it.expiry) ?: java.time.YearMonth.of(9999, 12) }
     val amounts = stock.perBox(left, sorted.size) ?: return emptyMap()
     return sorted.mapIndexed { index, box -> box.id to " · yaklaşık ${amounts[index]} adet" }.toMap()
 }
