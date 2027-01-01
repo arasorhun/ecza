@@ -12,11 +12,11 @@ android {
         applicationId = "com.eczadolabi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "0.9.9"
+        versionCode = 36
+        versionName = "0.9.10"
     }
-    // Sabit test anahtarı: yeni APK, veriler silinmeden eskisinin üzerine kurulur.
-    // Yayın için KULLANILMAZ.
+    // debug: depodaki herkese açık test anahtarı. Yayın için KULLANILMAZ.
+    // release: anahtar yalnız GitHub Actions gizli değerlerinden gelir, depoda durmaz.
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")
@@ -24,6 +24,15 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        create("release") {
+            System.getenv("KEYSTORE_FILE")?.let { storeFile = file(it) }
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "ecza"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        getByName("release") { signingConfig = signingConfigs.getByName("release") }
     }
     buildFeatures { compose = true }
     compileOptions {

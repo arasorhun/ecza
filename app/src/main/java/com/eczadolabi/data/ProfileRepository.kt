@@ -64,6 +64,18 @@ class ProfileRepository(private val context: Context) {
         return result
     }
 
+    /** Yeniden kurulum yedeğindeki kimliği bu telefona yazar. */
+    suspend fun restore(p: Profile) {
+        context.dataStore.edit {
+            it[nameKey] = p.name
+            it[idKey] = p.deviceId
+            it[cabinetIdKey] = p.cabinetId
+            it[cabinetNameKey] = p.cabinetName
+            it[roleKey] = if (p.admin) "admin" else "member"
+            it[familyKey] = p.key
+        }
+    }
+
     suspend fun joinCabinet(id: String, cabinetName: String, key: String) {
         context.dataStore.edit { p ->
             p[cabinetIdKey] = id

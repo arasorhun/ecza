@@ -224,3 +224,7 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 2. Saat kurulu telefonda izin penceresi; alarm kilitliyken ve açıkken tam ekran, sesli.
 3. Ana sayfada bugünkü ilaçlar en üstte, en çok iki satır.
 4. Alerji "Başka" alanında öneri listesi.
+
+## 0.9.10
+1. Ayarlar > "Yeniden kurulum yedeği al".
+2. Temiz kurulumda "Yedekten yükle": ad, aile, ilaçlar ve hatırlatmalar geri gelmeli.
