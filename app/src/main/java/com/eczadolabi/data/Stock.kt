@@ -18,6 +18,16 @@ data class Stock(val count: Int, val capacity: Int, val perUse: Int, val since: 
         return maxOf(0, count + added - used * perUse)
     }
 
+    /**
+     * Kalan adedin kutulara tahmini dağılımı. Kutular son kullanmaya göre sıralı verilir; önce
+     * tarihi en yakın olandan kullanıldığı varsayılır. Tutarsızsa null.
+     */
+    fun perBox(remaining: Int, boxes: Int): List<Int>? {
+        if (capacity <= 0 || boxes <= 0 || remaining > capacity * boxes) return null
+        var left = remaining
+        return List(boxes) { minOf(capacity, left).also { left -= it } }.reversed()
+    }
+
     fun low(remaining: Int): Boolean = remaining <= maxOf(perUse, capacity / 5)
 
     /** Adet sayılamıyorsa: son kutu eklendiğinden beri kutunun yarısı kadar kullanıldı mı? */

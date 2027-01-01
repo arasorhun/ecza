@@ -123,21 +123,20 @@ fun DetailScreen(
                 // Önce kutu onayı bitsin.
                 label = label.takeIf { scan == null && scanned == null },
                 onLabelUsed = onLabelUsed, onScanLabel = onScanLabel,
+                onLeaflet = { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
             )
-            // Flaster gibi malzemelerin prospektüsü yoktur.
-            if (medicine.form != BoxText.SUPPLY && !lens) Button(
-                { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
-                Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
-            ) { Text("Prospektüsü göster", style = MaterialTheme.typography.titleMedium) }
 
-            if (medicine.form != BoxText.SUPPLY) StockSection(item)
+            val listed = lookup(barcode)?.let { BoxText.count(listOf(it.name)) } ?: 0
+            if (medicine.form != BoxText.SUPPLY) StockSection(item, listed)
 
             Text("Kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (item.boxes.isNotEmpty()) Text(
                 "Tarihini değiştirmek ya da silmek için kutuya dokunun.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            item.boxes.forEachIndexed { index, box -> BoxRow(index, box) { editing = box.id } }
+            // Kalan adedin kutulara tahmini: tarihi yakın kutudan önce kullanılır.
+            val stockNow = stockPerBox(item)
+            item.boxes.forEachIndexed { index, box -> BoxRow(index, box, stockNow[box.id].orEmpty()) { editing = box.id } }
             FilledTonalButton(
                 { notice = ""; choosing = true }, Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
             ) { Text("+ Kutu ekle", style = MaterialTheme.typography.titleMedium) }
@@ -149,7 +148,7 @@ fun DetailScreen(
                 }
             }
 
-            Text("Bilgiler", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Expandable("İlaç bilgileri") {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Info(Icons.Filled.Info, "Formu", listOf(medicine.form, medicine.strength).filter { it.isNotEmpty() }.joinToString(" · "))
@@ -159,6 +158,7 @@ fun DetailScreen(
                     Info(Icons.Filled.CheckCircle, "Stok", "${item.boxes.size} kutu")
                     Info(Icons.Filled.Home, "Ev", com.eczadolabi.data.homeName(medicine.home))
                 }
+            }
             }
             OutlinedButton(onEdit, Modifier.fillMaxWidth().height(56.dp)) {
                 Icon(Icons.Filled.Edit, null)
@@ -230,14 +230,14 @@ private fun Info(icon: ImageVector, label: String, value: String) {
 }
 
 @Composable
-private fun BoxRow(index: Int, box: StoredBox, onClick: () -> Unit) {
+private fun BoxRow(index: Int, box: StoredBox, amount: String, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("${index + 1}. kutu", fontWeight = FontWeight.Bold)
+            Text("${index + 1}. kutu" + amount, fontWeight = FontWeight.Bold)
             // Renk tek başına anlam taşımasın.
             when (expiryState(box.expiry, LocalDate.now())) {
                 ExpiryState.PAST -> Text("● Tarihi geçmiş ${box.expiry}", color = MaterialTheme.colorScheme.error)

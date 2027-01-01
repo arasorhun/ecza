@@ -215,8 +215,9 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                                 leave(DETAIL + other)
                             },
                             startHome = shownHome,
-                        ) { draft, usePhoto ->
-                            cabinet.save(id, draft, usePhoto, me) { saved ->
+                            scannedCount = cabinet.capacity,
+                        ) { draft, usePhoto, full ->
+                            cabinet.save(id, draft, usePhoto, me, full) { saved ->
                                 // Etiket okunduysa doğrudan o ilacın hatırlatma ekranı açılır.
                                 if (cabinet.label != null) {
                                     cabinet.labelFor = saved

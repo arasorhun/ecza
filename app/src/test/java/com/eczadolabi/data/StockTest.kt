@@ -20,6 +20,13 @@ class StockTest {
         assertNull(stock.remaining(listOf(11L), boxes))
     }
 
+    @Test fun tarihiYakinKutudanOnceKullanilir() {
+        val stock = Stock(24, 20, 1, 10)
+        assertEquals(listOf(4, 20), stock.perBox(24, 2))
+        assertEquals(listOf(0, 20), stock.perBox(20, 2))
+        assertNull(stock.perBox(41, 2))
+    }
+
     @Test fun sayiGirilmediyseKutununYarisindaUyarir() {
         val stock = Stock(-1, 6, 0, 10)
         assertNull(stock.warning(listOf(11L, 12L), boxes))

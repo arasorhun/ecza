@@ -35,9 +35,26 @@ fun stockWarnings(items: List<Item>): Map<String, String> {
     }.toMap()
 }
 
+/** Kutu kimliği → " · yaklaşık 4 adet". Yalnız birden çok kutu varsa gösterilir. */
+@Composable
+fun stockPerBox(item: Item): Map<String, String> {
+    val context = LocalContext.current
+    val db = remember { AppDatabase.get(context) }
+    val courses by remember { db.courses().observeAll() }.collectAsState(emptyList())
+    val intakes by remember { db.intakes().observeAll() }.collectAsState(emptyList())
+    val id = item.medicine.id
+    val stock = courses.firstOrNull { it.isStock && it.medicineId == id }?.stock() ?: return emptyMap()
+    if (item.boxes.size < 2) return emptyMap()
+    val uses = intakes.filter { !it.cancelled && it.medicineId == id }.map { it.takenAt }
+    val left = stock.remaining(uses, item.boxes.map { it.createdAt }) ?: return emptyMap()
+    val sorted = item.boxes.sortedBy { parseExpiry(it.expiry) ?: java.time.LocalDate.MAX }
+    val amounts = stock.perBox(left, sorted.size) ?: return emptyMap()
+    return sorted.mapIndexed { index, box -> box.id to " · yaklaşık ${amounts[index]} adet" }.toMap()
+}
+
 /** Kalan adet. Kullanıcı sayıyı ve her seferde kaç tane kullanıldığını girmeden tahmin yapılmaz. */
 @Composable
-fun StockSection(item: Item) {
+fun StockSection(item: Item, listed: Int) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
     val courses by remember { db.courses().observeAll() }.collectAsState(emptyList())
@@ -57,7 +74,8 @@ fun StockSection(item: Item) {
                 if (left != null) "📦 Kalan: $left adet" else "📦 Kalan adet bilinmiyor",
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
             )
-            if (stock != null && stock.capacity > 0) Text("Bir kutuda ${stock.capacity} adet")
+            val size = stock?.capacity?.takeIf { it > 0 } ?: listed
+            if (size > 0) Text("Bir kutuda $size adet")
             val lens = item.medicine.form == BoxText.LENS
             val use = if (lens) "Her takışta" else "Her kullanımda"
             if (stock != null && stock.perUse > 0) Text("$use ${stock.perUse} adet düşülür")
@@ -68,7 +86,7 @@ fun StockSection(item: Item) {
     }
 
     if (editing) {
-        var capacity by remember { mutableStateOf(stock?.capacity?.takeIf { it > 0 }?.toString().orEmpty()) }
+        var capacity by remember { mutableStateOf((stock?.capacity?.takeIf { it > 0 } ?: listed.takeIf { it > 0 })?.toString().orEmpty()) }
         var count by remember { mutableStateOf(left?.toString().orEmpty()) }
         var perUse by remember { mutableStateOf(stock?.perUse?.takeIf { it > 0 }?.toString().orEmpty()) }
         AlertDialog(
@@ -77,6 +95,11 @@ fun StockSection(item: Item) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberField("Şu an toplam kaç adet kaldı?", count) { count = it }
+                    val most = (capacity.toIntOrNull() ?: 0) * item.boxes.size
+                    if (most > 0) BigOutlinedButton("Kutular dolu: $most") { count = most.toString() }
+                    if (most > 0 && (count.toIntOrNull() ?: 0) > most) Text(
+                        "${item.boxes.size} kutuda en çok $most adet olabilir.", color = MaterialTheme.colorScheme.error,
+                    )
                     if (item.medicine.form == BoxText.LENS) {
                         Text("Her takışta kutudan kaç lens alıyorsunuz?", fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,7 +114,8 @@ fun StockSection(item: Item) {
             },
             confirmButton = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BigButton("Kaydet") {
+                    val most = (capacity.toIntOrNull() ?: 0) * item.boxes.size
+                    if (most == 0 || (count.toIntOrNull() ?: 0) <= most) BigButton("Kaydet") {
                         editing = false
                         scope.launch {
                             db.saveStock(id, count.toIntOrNull() ?: -1, capacity.toIntOrNull() ?: 0, perUse.toIntOrNull() ?: 0, deviceId)

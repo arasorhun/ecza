@@ -20,6 +20,11 @@ class LensBoxTest {
         assertEquals("PWR -2.00 · BC 8.6 · DIA 14.0", BoxText.specText(specs))
     }
 
+    @Test fun yeniOkunanNumaraEskisiniGunceller() {
+        assertEquals("PWR -2.00 · BC 8.6", BoxText.mergeSpecs("PWR -1.00 · BC 8.6", "PWR -2.00"))
+        assertEquals("elle yazılan", BoxText.mergeSpecs("elle yazılan", ""))
+    }
+
     @Test fun lensKutusuTaninir() {
         assertEquals(BoxText.LENS, BoxText.form(listOf("Biofinity (6)", "sphere")))
         assertEquals(BoxText.LENS, BoxText.form(listOf("BC DIA PWR", "8.6 14.0 -2.00")))

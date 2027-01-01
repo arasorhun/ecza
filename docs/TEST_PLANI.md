@@ -199,3 +199,11 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 - Lens ya da hap kutusunu okutunca "Bir kutuda N adet" gelmeli.
 - Sayılar diğer telefona geçmeli.
 - Lens kutusunun numaralı yüzünü okutunca PWR, BC, DIA gelmeli; kutuyla karşılaştır.
+
+## 0.9.6 (kontrol listesi)
+1. Lens kaydında "Bilgileri düzenle" > kamerayla numaralı yüzü okut > "Hayır, aynı kutu" > Kaydet: numara yazılmış mı.
+2. Lens seçiliyken düzenleme ekranında "Etken madde" görünmemeli.
+3. Yeni ilaç okutup kaydederken adet okunabildiyse "Kutudan hiç kullanıldı mı?" sorulmalı.
+4. "Adet bilgisi gir": bir kutudaki adet hazır gelmeli; fazlası kaydedilmemeli.
+5. İki kutulu ilaçta kutuların yanında yaklaşık adet yazmalı.
+6. İlaç ekranı: İçtim ve Başkası içti yan yana; Hatırlatma menüsü; İlaç bilgileri ve Kullanım geçmişi kapalı gelmeli.

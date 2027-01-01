@@ -53,7 +53,10 @@ fun MedicineForm(
     onDelete: (() -> Unit)?,
     onAddTo: (String, List<BoxDraft>) -> Unit,
     startHome: String = "",
-    onSave: (MedicineDraft, Boolean) -> Unit,
+    /** Kameranın kutuda okuduğu adet. */
+    scannedCount: Int = 0,
+    /** Üçüncü değer: yeni kayıtta kutu doluysa bir kutudaki adet, değilse 0. */
+    onSave: (MedicineDraft, Boolean, Int) -> Unit,
 ) {
     val medicine = existing?.medicine
     var home by rememberSaveable { mutableStateOf(homeName(medicine?.home ?: storedHome(startHome))) }
@@ -86,8 +89,10 @@ fun MedicineForm(
     LaunchedEffect(scan) {
         val read = scan ?: return@LaunchedEffect
         name = name.ifEmpty { read.name }
-        strength = strength.ifEmpty { read.strength }
         form = form.ifEmpty { read.form }
+        // Lenste kutudan yeni okunan numara geçerlidir.
+        strength = if (read.form == BoxText.LENS) BoxText.mergeSpecs(strength, read.strength)
+        else strength.ifEmpty { read.strength }
         ingredient = ingredient.ifEmpty { read.ingredient }
         manufacturer = manufacturer.ifEmpty { read.manufacturer }
         val current = boxes.map { it.copy(expiry = normalizeExpiry(it.expiry) ?: it.expiry) }
@@ -145,6 +150,10 @@ fun MedicineForm(
     }
     val valid = boxes.all { normalizeExpiry(it.expiry) != null }
     fun ready() = boxes.map { it.copy(expiry = normalizeExpiry(it.expiry).orEmpty()) }
+    /** Kaydederken kutunun dolu olup olmadığı soruluyorsa bir kutudaki adet. */
+    var full by remember { mutableStateOf(0) }
+    fun finish(capacity: Int) =
+        onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, ready(), removed, chosenHome), newPhoto, capacity)
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -196,7 +205,7 @@ fun MedicineForm(
             suggestions.forEach { drug ->
                 BigOutlinedButton(drug.shortName) { take(drug, overwrite = true); typing = false }
             }
-            if (name.isNotBlank()) BigOutlinedButton("Listeden tamamla") {
+            if (name.isNotBlank() && form != BoxText.LENS) BigOutlinedButton("Listeden tamamla") {
                 typing = false
                 val listed = boxes.mapNotNull { drugs.db.byBarcode(it.barcode) }.distinctBy { it.shortName }
                 matches = listed.ifEmpty { drugs.db.similar(name, strength) }
@@ -244,13 +253,15 @@ fun MedicineForm(
                     )
                 }
             }
-            Field("Etken madde", ingredient) { ingredient = it }
+            if (form != BoxText.LENS && form != BoxText.SUPPLY) Field("Etken madde", ingredient) { ingredient = it }
             Field("Üretici", manufacturer) { manufacturer = it }
             OutlinedTextField(note, { note = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("Not") }, minLines = 3)
         }
         Button(
             onClick = {
-                onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, ready(), removed, chosenHome), newPhoto)
+                val listed = boxes.firstNotNullOfOrNull { drugs.db.byBarcode(it.barcode) }
+                val size = listed?.let { BoxText.count(listOf(it.name)) }?.takeIf { it > 0 } ?: scannedCount
+                if (existing == null && form != BoxText.SUPPLY && size > 0) full = size else finish(0)
             },
             modifier = Modifier.fillMaxWidth().padding(20.dp).height(60.dp),
             enabled = name.isNotBlank() && valid,
@@ -284,7 +295,12 @@ fun MedicineForm(
                     }
                 }
             },
-            confirmButton = { BigOutlinedButton(if (sameDate) "Hayır, aynı kutu" else "Eskisi kalsın") { ask = null } },
+            confirmButton = {
+                BigOutlinedButton(if (sameDate) "Hayır, aynı kutu" else "Eskisi kalsın") {
+                    // Aynı kutuysa okunan barkod ve seri numarası yine de yazılır.
+                    if (sameDate) reply(question.replace.first { boxes.getOrNull(it)?.expiry == read }) else ask = null
+                }
+            },
         )
     }
 
@@ -320,6 +336,18 @@ fun MedicineForm(
             },
         )
     }
+
+    if (full > 0) AlertDialog(
+        onDismissRequest = { full = 0 },
+        title = { Text("Kutudan hiç kullanıldı mı?") },
+        text = { Text("Bir kutuda $full adet görünüyor.") },
+        confirmButton = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigButton("Hayır, kutu dolu") { val size = full; full = 0; finish(size) }
+                BigOutlinedButton("Kullanıldı / bilmiyorum") { full = 0; finish(0) }
+            }
+        },
+    )
 
     if (confirmDelete && onDelete != null) AlertDialog(
         onDismissRequest = { confirmDelete = false },

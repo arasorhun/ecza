@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.eczadolabi.data.db.AppDatabase
 import com.eczadolabi.data.db.Intake
@@ -57,10 +58,16 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
     }
 
     if (allExpired) Text("Dikkat: kayıtlı kutuların tarihi geçmiş.", color = MaterialTheme.colorScheme.error)
-    Button({ take(me) }, Modifier.fillMaxWidth().height(72.dp), shape = MaterialTheme.shapes.medium) {
-        Text("✓ İçtim", style = MaterialTheme.typography.headlineSmall)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Button({ take(me) }, Modifier.weight(3f).height(72.dp), shape = MaterialTheme.shapes.medium) {
+            Text("✓ İçtim", style = MaterialTheme.typography.headlineSmall)
+        }
+        OutlinedButton(
+            { other = ""; typingName = people.isEmpty(); asking = true },
+            Modifier.weight(2f).height(72.dp), shape = MaterialTheme.shapes.medium,
+            contentPadding = PaddingValues(8.dp),
+        ) { Text("Başkası içti", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
     }
-    BigOutlinedButton("Başkası içti") { other = ""; typingName = people.isEmpty(); asking = true }
     if (message.isNotEmpty() && all.none { it.id == savedId && it.cancelled }) Text(message, color = MaterialTheme.colorScheme.primary)
 
     if (asking) AlertDialog(
@@ -91,7 +98,7 @@ fun IntakeHistory(medicineId: String) {
     val history = all.filter { it.medicineId == medicineId && !it.cancelled }
     if (history.isEmpty()) return
 
-    Text("Kullanım geçmişi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Expandable("Kullanım geçmişi") {
     val format = SimpleDateFormat("d MMMM HH:mm", Locale("tr", "TR"))
     history.take(5).forEach { intake ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -103,5 +110,6 @@ fun IntakeHistory(medicineId: String) {
                 Text("İptal et")
             }
         }
+    }
     }
 }

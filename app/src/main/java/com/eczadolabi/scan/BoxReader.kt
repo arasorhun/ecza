@@ -151,7 +151,7 @@ object BoxText {
     private fun lensSizes(all: String) =
         Regex("""(?<![a-z])bc(?![a-z])""").containsMatchIn(all) && Regex("""(?<![a-z])dia(?![a-z])""").containsMatchIn(all)
 
-    private val COUNT = Regex("""(?<![\d.,])(\d{1,3})\s?(film kapli |enterik kapli |kapli |efervesan |cigneme |yumusak |sert )?(tablet|kapsul|draje|sase|adet|lens)""")
+    private val COUNT = Regex("""(?<![\d.,])(\d{1,3})\s?(film kapli |film |enterik kapli |kapli |efervesan |cigneme |yumusak |sert )?(tablet|kapsul|draje|sase|adet|lens)""")
     private val LENS_COUNT = Regex("""\(\s?(3|6|30|90)\s?\)""")
 
     /** "20 film kaplı tablet", "Biofinity (6)" → kutudaki adet; yoksa 0. */
@@ -186,6 +186,16 @@ object BoxText {
         BASE_CURVE.find(all)?.let { specs["BC"] = it.groupValues[1] + "." + it.groupValues[2] }
         DIAMETER.find(all)?.let { specs["DIA"] = it.groupValues[1] + "." + it.groupValues[2] }
         return specs
+    }
+
+    /** Yeni okunan numaralar eskilerin üstüne yazılır, okunamayanlar kalır. */
+    fun mergeSpecs(old: String, new: String): String {
+        fun parse(text: String) = text.split(" · ").mapNotNull {
+            val parts = it.trim().split(" ")
+            if (parts.size == 2) parts[0] to parts[1] else null
+        }.toMap()
+        val read = parse(new)
+        return if (read.isEmpty()) old else specText(parse(old) + read)
     }
 
     fun specText(specs: Map<String, String>): String =

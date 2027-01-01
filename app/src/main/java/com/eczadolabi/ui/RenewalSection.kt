@@ -22,29 +22,28 @@ import java.util.UUID
 @Composable
 fun RenewalSection(
     medicineId: String, me: String, deviceId: String, courses: List<Course>, records: List<Intake>,
-    save: (Course) -> Unit, onSaved: () -> Unit,
+    save: (Course) -> Unit, adding: Boolean, onClose: () -> Unit, onSaved: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<Course?>(null) }
-    var adding by remember { mutableStateOf(false) }
 
     courses.filter { it.days == Schedule.RENEWAL }.forEach { course ->
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("📄 Reçete: ${course.person}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Yenileme: ${day(course.startDay)} ${LocalDate.ofEpochDay(course.startDay).year}")
-                BigOutlinedButton("Tarihi değiştir") { editing = course }
-                BigOutlinedButton("Hatırlatmayı kaldır") { save(course.copy(ended = true)) }
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ editing = course }, Modifier.weight(1f).height(52.dp)) { Text("Değiştir") }
+                    OutlinedButton({ save(course.copy(ended = true)) }, Modifier.weight(1f).height(52.dp)) { Text("Kaldır") }
+                }
             }
         }
     }
-    BigOutlinedButton("📄 Reçete yenileme hatırlat") { adding = true }
-
     if (adding || editing != null) {
         // Süren kür varsa bitiş günü önerilir.
         val courseEnd = courses.filter { it.days > 0 }.maxOfOrNull { it.startDay + it.days - 1 }
-        RenewalDialog(editing, medicineId, me, deviceId, records, courseEnd, { adding = false; editing = null }) {
+        RenewalDialog(editing, medicineId, me, deviceId, records, courseEnd, { onClose(); editing = null }) {
             save(it)
-            adding = false
+            onClose()
             editing = null
             onSaved()
         }

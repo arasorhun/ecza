@@ -18,6 +18,7 @@ import com.eczadolabi.data.MedicineRepository
 import com.eczadolabi.data.Profile
 import com.eczadolabi.data.db.AppDatabase
 import com.eczadolabi.data.rememberCapacity
+import com.eczadolabi.data.saveStock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -83,7 +84,7 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
     var label by mutableStateOf<LabelInfo?>(null)
     var labelFor by mutableStateOf("")
 
-    fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile, onSaved: (String) -> Unit = {}) {
+    fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile, full: Int = 0, onSaved: (String) -> Unit = {}) {
         val picture = scanPicture.takeIf { usePhoto }
         val found = capacity
         capacity = 0
@@ -91,7 +92,11 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val name = picture?.let { withContext(Dispatchers.IO) { photos.save(it) } }
             val saved = repo.save(id, draft, name, profile)
-            rememberCapacity(saved, found)
+            if (full > 0) {
+                val app = getApplication<Application>()
+                val deviceId = app.getSharedPreferences("sync", 0).getString("deviceId", "").orEmpty()
+                AppDatabase.get(app).saveStock(saved, full * draft.boxes.size, full, 0, deviceId)
+            } else rememberCapacity(saved, found)
             onSaved(saved)
         }
     }

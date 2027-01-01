@@ -55,6 +55,7 @@ private fun summary(course: Course): String {
 @Composable
 fun CourseSection(
     medicineId: String, userName: String, label: LabelInfo?, onLabelUsed: () -> Unit, onScanLabel: () -> Unit,
+    onLeaflet: () -> Unit,
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
@@ -83,16 +84,37 @@ fun CourseSection(
                 Text("⏰ ${course.person}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(summary(course))
                 if (total > 0) Text(if (taken >= total) "Tamamlandı: $taken/$total doz" else "İçilen: $taken/$total doz")
-                BigOutlinedButton("Düzenle") { editing = course }
-                BigOutlinedButton("Kürü sonlandır") { ending = course }
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ editing = course }, Modifier.weight(1f).height(52.dp)) { Text("Düzenle") }
+                    OutlinedButton({ ending = course }, Modifier.weight(1f).height(52.dp)) { Text("Sonlandır") }
+                }
             }
         }
     }
-    BigOutlinedButton("⏰ Hatırlatma kur") { adding = true }
-    BigOutlinedButton("📷 Eczane etiketinden doldur", onScanLabel)
+    var menu by remember { mutableStateOf(false) }
+    var renewing by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            Button({ menu = true }, Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium) {
+                Text("⏰ Hatırlatma ▾", style = MaterialTheme.typography.titleMedium)
+            }
+            DropdownMenu(menu, { menu = false }) {
+                @Composable
+                fun entry(text: String, action: () -> Unit) = DropdownMenuItem(
+                    { Text(text, style = MaterialTheme.typography.titleMedium) }, { menu = false; action() }, Modifier.height(60.dp),
+                )
+                entry("İlaç saatleri") { adding = true }
+                entry("Eczane etiketinden doldur", onScanLabel)
+                entry("Reçete yenileme") { renewing = true }
+            }
+        }
+        OutlinedButton(onLeaflet, Modifier.weight(1f).height(60.dp), shape = MaterialTheme.shapes.medium) {
+            Text("Prospektüs", style = MaterialTheme.typography.titleMedium)
+        }
+    }
     RenewalSection(
         medicineId, personName(userName), deviceId, courses.filter { it.medicineId == medicineId && !it.ended },
-        intakes.filter { !it.cancelled && it.medicineId != HOME_MARK }, ::save,
+        intakes.filter { !it.cancelled && it.medicineId != HOME_MARK }, ::save, renewing, { renewing = false },
     ) { if (Build.VERSION.SDK_INT >= 33) notification.launch(Manifest.permission.POST_NOTIFICATIONS) }
 
     ending?.let { course ->
