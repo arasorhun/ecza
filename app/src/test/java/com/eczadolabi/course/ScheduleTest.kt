@@ -44,6 +44,10 @@ class ScheduleTest {
         assertEquals(9, all.size)
     }
 
+    @Test fun bugunIcilenlerIlkSaatleriKapatir() {
+        assertEquals(listOf(at(0, 21)), Schedule.pending(listOf(at(0, 21), at(0, 9)), 1))
+    }
+
     @Test fun baslangictanOnceHatirlatmaz() {
         assertEquals(listOf(at(0, 9)), Schedule.occurrences(start, 1, "09:00", 0, at(-3, 0), at(0, 12), zone))
     }

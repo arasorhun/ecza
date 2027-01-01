@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /** "İçtim" ve "Başkası içti" düğmeleri. Uygulama yalnız beyanı kaydeder. */
 @Composable
-fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
+fun IntakeSection(medicineId: String, userName: String, allergic: Map<String, List<String>>, allExpired: Boolean) {
     val context = LocalContext.current
     val dao = remember { AppDatabase.get(context).intakes() }
     val all by remember { dao.observeAll() }.collectAsState(emptyList())
@@ -43,7 +43,9 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
         all.filter { !it.cancelled && it.medicineId.isEmpty() }.map { personName(it.person) }.toSet()
     val people = (current - removed - me).sorted()
 
-    fun take(person: String) {
+    var confirm by remember { mutableStateOf<String?>(null) }
+
+    fun record(person: String) {
         val now = System.currentTimeMillis()
         // Yanlışlıkla iki kez basmaya karşı.
         if (history.any { personName(it.person) == person && now - it.takenAt < 60_000 }) {
@@ -55,6 +57,25 @@ fun IntakeSection(medicineId: String, userName: String, allExpired: Boolean) {
         savedId = UUID.randomUUID().toString()
         val record = Intake(savedId, medicineId, person, now, false)
         scope.launch { dao.upsert(record) }
+    }
+
+    /** Alerjisi eşleşen kişi için önce sorulur. */
+    fun take(person: String) {
+        if (person in allergic) confirm = person else record(person)
+    }
+
+    confirm?.let { person ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("⚠ Alerji uyarısı") },
+            text = { Text("$person için ${allergic[person].orEmpty().joinToString()} alerjisi kayıtlı. İçildi olarak yazılsın mı?") },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BigButton("Vazgeç") { confirm = null }
+                    BigOutlinedButton("Yine de kaydet") { confirm = null; record(person) }
+                }
+            },
+        )
     }
 
     if (allExpired) Text("Dikkat: kayıtlı kutuların tarihi geçmiş.", color = MaterialTheme.colorScheme.error)

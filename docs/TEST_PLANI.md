@@ -212,3 +212,9 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 1. Kayıtlı ilaca kutu ekle: "Yeni kutudan hiç kullanıldı mı?" sorulmalı.
 2. İlaç ekranında sağ üstte saat simgesi; dokununca üç seçenek.
 3. Prospektüs altta tek, bordo.
+
+## 0.9.8
+1. Uygulama kapalıyken hatırlatma: "İçtim" ve "Ertele (8 dk)"; ertele sonrası 8 dakikada yeniden gelmeli.
+2. Ana sayfada "Bugünkü ilaçlar": saat, kişi, ilaç; geçen saat "gecikti".
+3. Açılışta alerji sorusu; Ayarlar > İlaç kullananlar'dan değiştirme.
+4. Alerjiyle eşleşen ilaçta uyarı ve "İçtim"de onay sorusu.

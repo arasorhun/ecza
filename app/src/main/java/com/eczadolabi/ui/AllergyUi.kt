@@ -1,0 +1,103 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package com.eczadolabi.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.eczadolabi.data.Allergy
+import com.eczadolabi.data.allergies
+import com.eczadolabi.data.db.AppDatabase
+import com.eczadolabi.data.db.Medicine
+import com.eczadolabi.data.isAllergy
+import com.eczadolabi.data.personName
+import com.eczadolabi.data.saveAllergies
+import com.eczadolabi.drug.DrugRepository
+import kotlinx.coroutines.launch
+
+/** Kişi → bu ilaçla eşleşen alerjileri. */
+@Composable
+fun allergyMatches(medicine: Medicine, barcodes: List<String>): Map<String, List<String>> {
+    val context = LocalContext.current
+    val db = remember { AppDatabase.get(context) }
+    val courses by remember { db.courses().observeAll() }.collectAsState(emptyList())
+    val records = courses.filter { it.isAllergy && it.allergies.isNotEmpty() }
+    if (records.isEmpty()) return emptyMap()
+    val drugs = remember { DrugRepository.get(context) }
+    val atc = barcodes.firstNotNullOfOrNull { drugs.db.byBarcode(it) }?.atc.orEmpty()
+    return records.associate { it.person to Allergy.matches(it.allergies, medicine.name, medicine.ingredient, atc) }
+        .filterValues { it.isNotEmpty() }
+}
+
+@Composable
+fun AllergyWarning(matches: Map<String, List<String>>) {
+    if (matches.isEmpty()) return
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            matches.forEach { (person, list) ->
+                Text("⚠ $person: ${list.joinToString()} alerjisiyle eşleşiyor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            Text("Kullanmadan önce doktora ya da eczacıya danışın.")
+        }
+    }
+}
+
+/** Alerjisi hiç sorulmamışsa bir kez sorar. */
+@Composable
+fun AllergyAsk(userName: String) {
+    val context = LocalContext.current
+    val db = remember { AppDatabase.get(context) }
+    val courses by remember { db.courses().observeAll() }.collectAsState(null)
+    val me = personName(userName)
+    val loaded = courses ?: return
+    var closed by remember { mutableStateOf(false) }
+    if (!closed && loaded.none { it.isAllergy && it.person == me }) AllergyDialog(me, emptyList()) { closed = true }
+}
+
+@Composable
+fun AllergyDialog(person: String, current: List<String>, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val db = remember { AppDatabase.get(context) }
+    val scope = rememberCoroutineScope()
+    var chosen by remember { mutableStateOf(current.filter { it in Allergy.common }.toSet()) }
+    var other by remember { mutableStateOf(current.filterNot { it in Allergy.common }.joinToString(", ")) }
+
+    fun save(list: List<String>) {
+        val deviceId = context.getSharedPreferences("sync", 0).getString("deviceId", "").orEmpty()
+        scope.launch {
+            db.saveAllergies(person, list, deviceId)
+            onClose()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("$person: bilinen alerji var mı?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Allergy.common.forEach { name ->
+                        FilterChip(name in chosen, { chosen = if (name in chosen) chosen - name else chosen + name }, { Text(name) }, Modifier.height(48.dp))
+                    }
+                }
+                OutlinedTextField(other, { other = it.take(120) }, Modifier.fillMaxWidth(), label = { Text("Başka (etken madde, virgülle)") })
+                Text("Uyarı çıkmaması ilacın güvenli olduğu anlamına gelmez.")
+            }
+        },
+        confirmButton = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigButton("Kaydet") { save(chosen.toList() + other.split(",").map { it.trim() }.filter { it.isNotEmpty() }) }
+                BigOutlinedButton("Alerji yok") { save(emptyList()) }
+            }
+        },
+    )
+}

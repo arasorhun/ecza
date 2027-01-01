@@ -29,6 +29,9 @@ object Reminders {
     const val DUE = "com.eczadolabi.DUE"
     const val TAKE = "com.eczadolabi.TAKE"
     const val SKIP = "com.eczadolabi.SKIP"
+    const val SNOOZE = "com.eczadolabi.SNOOZE"
+    const val AGAIN = "com.eczadolabi.AGAIN"
+    private const val SNOOZE_MILLIS = 8 * 60_000L
     private const val DAY = 86_400_000L
     private val date = DateTimeFormatter.ofPattern("d MMMM", Locale("tr", "TR"))
 
@@ -129,9 +132,31 @@ object Reminders {
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(open)
                 .addAction(action(TAKE, if (renewal) "Yenilendi" else if (lens) "Yeni lens taktım" else "İçtim"))
-                .addAction(action(SKIP, if (renewal || lens) "Sonra" else "Atla"))
+                .addAction(if (renewal || lens) action(SKIP, "Sonra") else action(SNOOZE, "Ertele (8 dk)"))
                 .build(),
         )
+    }
+
+    /** 8 dakika sonra aynı hatırlatmayı yeniden gösterir. */
+    fun snooze(context: Context, courseId: String) {
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val intent = Intent(context, ReminderReceiver::class.java).setAction(AGAIN)
+            .setData(Uri.parse("ecza://course/$courseId"))
+        val pending = PendingIntent.getBroadcast(
+            context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val at = System.currentTimeMillis() + SNOOZE_MILLIS
+        val exact = Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()
+        if (exact) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+    }
+
+    /** Ertelenen an: bu arada içildiyse ya da kür bittiyse gösterilmez. */
+    suspend fun again(context: Context, courseId: String) {
+        val course = mine(context).firstOrNull { it.id == courseId } ?: return
+        val now = System.currentTimeMillis()
+        if (taken(context, course).any { now - it.takenAt < SNOOZE_MILLIS + 60_000 }) return
+        show(context, course)
     }
 
     /** Bildirimdeki "İçtim", "Yenilendi" ya da "Yeni lens taktım". */
@@ -165,7 +190,9 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 val id = intent.data?.lastPathSegment.orEmpty()
                 if (intent.action == Reminders.TAKE) Reminders.take(app, id)
-                if (intent.action == Reminders.TAKE || intent.action == Reminders.SKIP) {
+                if (intent.action == Reminders.SNOOZE) Reminders.snooze(app, id)
+                if (intent.action == Reminders.AGAIN) Reminders.again(app, id)
+                else if (intent.action == Reminders.TAKE || intent.action == Reminders.SKIP || intent.action == Reminders.SNOOZE) {
                     app.getSystemService(NotificationManager::class.java).cancel(id.hashCode())
                     Reminders.schedule(app)
                 } else Reminders.fire(app)

@@ -35,6 +35,9 @@ object Schedule {
     /** days 0 ise süresiz; toplam doz yoktur (0). */
     fun total(days: Int, times: String): Int = days * parse(times).size
 
+    /** Bugünün henüz karşılanmamış saatleri: bugün kaydedilen her içiş sıradaki bir saati kapatır. */
+    fun pending(today: List<Long>, takenToday: Int): List<Long> = today.sorted().drop(takenToday)
+
     /**
      * (after, until] aralığındaki hatırlatma anları. taken toplam doza ulaştıysa hiç yoktur.
      */

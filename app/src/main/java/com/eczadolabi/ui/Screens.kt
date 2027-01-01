@@ -74,6 +74,7 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
             val context = LocalContext.current
             if (me != null && me.cabinetId.isNotEmpty()) UpdateQuestion()
             if (me != null && me.key.isNotEmpty()) BackgroundSetup()
+            if (me != null && me.cabinetId.isNotEmpty()) AllergyAsk(me.name)
             when {
                 !profileState.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 me == null -> Welcome(

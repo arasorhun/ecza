@@ -122,9 +122,11 @@ fun DetailScreen(
             }
             // Flaster gibi malzemeler içilmez.
             val lens = medicine.form == BoxText.LENS
+            val allergic = allergyMatches(medicine, item.boxes.map { it.barcode })
+            AllergyWarning(allergic)
             if (lens) LensSection(medicine.id, userName)
             if (medicine.form != BoxText.SUPPLY && !lens) IntakeSection(
-                medicine.id, userName,
+                medicine.id, userName, allergic,
                 allExpired = item.boxes.isNotEmpty() && item.boxes.all { expiryState(it.expiry, LocalDate.now()) == ExpiryState.PAST },
             )
             if (medicine.form != BoxText.SUPPLY && !lens) Button(

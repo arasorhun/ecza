@@ -147,6 +147,7 @@ fun Home(
                 Text("Yeni ilaç ekle", style = MaterialTheme.typography.titleMedium)
             }
         }
+        item { UpcomingCard(all, onOpen) }
         if (running.isNotEmpty()) {
             item { Text("Azalan kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             // Aynı ilaç aşağıda da olabilir; liste anahtarı ayrı olmalı.
@@ -363,6 +364,9 @@ private fun MedicineCard(item: Item, warning: String = "", onClick: () -> Unit) 
                 Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(text, color = if (color == Green) MaterialTheme.colorScheme.onSurfaceVariant else color)
                 if (warning.isNotEmpty()) Text(warning, color = Red, fontWeight = FontWeight.Bold)
+                if (allergyMatches(item.medicine, item.boxes.map { it.barcode }).isNotEmpty()) {
+                    Text("⚠ Alerji uyarısı", color = Red, fontWeight = FontWeight.Bold)
+                }
             }
             Box(Modifier.size(12.dp).background(color, CircleShape))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
