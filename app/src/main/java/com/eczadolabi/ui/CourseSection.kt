@@ -15,6 +15,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -42,6 +45,29 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.launch
 
+const val REMIND_TIMES = 1
+const val REMIND_RENEWAL = 2
+
+/** Yazısız saat simgesi; dokununca hatırlatma seçenekleri açılır. */
+@Composable
+fun ReminderMenu(onPick: (Int) -> Unit, onScanLabel: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ menu = true }, Modifier.size(56.dp).semantics { contentDescription = "Hatırlatma" }) {
+            Text("⏰", fontSize = 34.sp)
+        }
+        DropdownMenu(menu, { menu = false }) {
+            @Composable
+            fun entry(text: String, action: () -> Unit) = DropdownMenuItem(
+                { Text(text, style = MaterialTheme.typography.titleMedium) }, { menu = false; action() }, Modifier.height(60.dp),
+            )
+            entry("İlaç saatleri") { onPick(REMIND_TIMES) }
+            entry("Eczane etiketinden doldur", onScanLabel)
+            entry("Reçete yenileme") { onPick(REMIND_RENEWAL) }
+        }
+    }
+}
+
 private val dayFormat = DateTimeFormatter.ofPattern("d MMMM", Locale("tr", "TR"))
 internal fun day(value: Long): String = LocalDate.ofEpochDay(value).format(dayFormat)
 
@@ -55,7 +81,7 @@ private fun summary(course: Course): String {
 @Composable
 fun CourseSection(
     medicineId: String, userName: String, label: LabelInfo?, onLabelUsed: () -> Unit, onScanLabel: () -> Unit,
-    onLeaflet: () -> Unit,
+    request: Int, onRequestHandled: () -> Unit,
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
@@ -91,26 +117,12 @@ fun CourseSection(
             }
         }
     }
-    var menu by remember { mutableStateOf(false) }
+    // Başlıktaki saat simgesinden istenen ekran.
     var renewing by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f)) {
-            Button({ menu = true }, Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium) {
-                Text("⏰ Hatırlatma ▾", style = MaterialTheme.typography.titleMedium)
-            }
-            DropdownMenu(menu, { menu = false }) {
-                @Composable
-                fun entry(text: String, action: () -> Unit) = DropdownMenuItem(
-                    { Text(text, style = MaterialTheme.typography.titleMedium) }, { menu = false; action() }, Modifier.height(60.dp),
-                )
-                entry("İlaç saatleri") { adding = true }
-                entry("Eczane etiketinden doldur", onScanLabel)
-                entry("Reçete yenileme") { renewing = true }
-            }
-        }
-        OutlinedButton(onLeaflet, Modifier.weight(1f).height(60.dp), shape = MaterialTheme.shapes.medium) {
-            Text("Prospektüs", style = MaterialTheme.typography.titleMedium)
-        }
+    LaunchedEffect(request) {
+        if (request == REMIND_TIMES) adding = true
+        if (request == REMIND_RENEWAL) renewing = true
+        if (request != 0) onRequestHandled()
     }
     RenewalSection(
         medicineId, personName(userName), deviceId, courses.filter { it.medicineId == medicineId && !it.ended },

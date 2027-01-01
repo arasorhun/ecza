@@ -54,7 +54,7 @@ fun stockPerBox(item: Item): Map<String, String> {
 
 /** Kalan adet. Kullanıcı sayıyı ve her seferde kaç tane kullanıldığını girmeden tahmin yapılmaz. */
 @Composable
-fun StockSection(item: Item, listed: Int) {
+fun StockSection(item: Item, listed: Int, askFull: Boolean, onAskedFull: () -> Unit) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
     val courses by remember { db.courses().observeAll() }.collectAsState(emptyList())
@@ -84,6 +84,28 @@ fun StockSection(item: Item, listed: Int) {
             BigOutlinedButton(if (left != null) "Adedi düzelt" else "Adet bilgisi gir") { editing = true }
         }
     }
+
+    // Yeni kutu eklendiyse dolu olup olmadığı sorulur.
+    val boxSize = stock?.capacity?.takeIf { it > 0 } ?: listed
+    if (askFull && boxSize > 0) AlertDialog(
+        onDismissRequest = onAskedFull,
+        title = { Text("Yeni kutudan hiç kullanıldı mı?") },
+        text = { Text("Bir kutuda $boxSize adet görünüyor.") },
+        confirmButton = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigButton("Hayır, kutu dolu") {
+                    onAskedFull()
+                    // Sayı zaten tutuluyorsa dolu kutu kendiliğinden eklenir.
+                    if (stock == null || stock.count < 0) {
+                        if (item.boxes.size == 1) scope.launch {
+                            db.saveStock(id, boxSize, boxSize, stock?.perUse ?: 0, deviceId)
+                        } else editing = true
+                    }
+                }
+                BigOutlinedButton("Kullanılmış, sayıyı gireyim") { onAskedFull(); editing = true }
+            }
+        },
+    )
 
     if (editing) {
         var capacity by remember { mutableStateOf((stock?.capacity?.takeIf { it > 0 } ?: listed.takeIf { it > 0 })?.toString().orEmpty()) }

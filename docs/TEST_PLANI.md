@@ -207,3 +207,8 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 4. "Adet bilgisi gir": bir kutudaki adet hazır gelmeli; fazlası kaydedilmemeli.
 5. İki kutulu ilaçta kutuların yanında yaklaşık adet yazmalı.
 6. İlaç ekranı: İçtim ve Başkası içti yan yana; Hatırlatma menüsü; İlaç bilgileri ve Kullanım geçmişi kapalı gelmeli.
+
+## 0.9.7
+1. Kayıtlı ilaca kutu ekle: "Yeni kutudan hiç kullanıldı mı?" sorulmalı.
+2. İlaç ekranında sağ üstte saat simgesi; dokununca üç seçenek.
+3. Prospektüs altta tek, bordo.

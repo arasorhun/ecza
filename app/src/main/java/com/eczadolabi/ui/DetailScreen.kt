@@ -36,6 +36,9 @@ import com.eczadolabi.scan.ScanInfo
 import com.eczadolabi.scan.LabelInfo
 import java.time.LocalDate
 
+/** Prospektüs düğmesi göze çarpsın ama ciddiyeti bozmasın. */
+private val Burgundy = Color(0xFF7A1F3D)
+
 /** İlaç bilgileri. Buradaki işlemlerin hepsi dokunarak yapılır; yazı yazmak "Düzenle"dedir. */
 @Composable
 fun DetailScreen(
@@ -54,7 +57,10 @@ fun DetailScreen(
     label: LabelInfo?,
     onLabelUsed: () -> Unit,
     onScanLabel: () -> Unit,
+    askFull: Boolean,
+    onAskedFull: () -> Unit,
 ) {
+    var reminder by remember { mutableStateOf(0) }
     val medicine = item.medicine
     var choosing by rememberSaveable { mutableStateOf(false) }
     /** Tarihi değiştirilen kutunun kimliği. */
@@ -105,11 +111,14 @@ fun DetailScreen(
             )
         }
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column {
-                Text(medicine.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                if (medicine.ingredient.isNotEmpty()) Text(
-                    medicine.ingredient, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    Text(medicine.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    if (medicine.ingredient.isNotEmpty()) Text(
+                        medicine.ingredient, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (medicine.form != BoxText.SUPPLY && medicine.form != BoxText.LENS) ReminderMenu({ reminder = it }, onScanLabel)
             }
             // Flaster gibi malzemeler içilmez.
             val lens = medicine.form == BoxText.LENS
@@ -118,16 +127,21 @@ fun DetailScreen(
                 medicine.id, userName,
                 allExpired = item.boxes.isNotEmpty() && item.boxes.all { expiryState(it.expiry, LocalDate.now()) == ExpiryState.PAST },
             )
+            if (medicine.form != BoxText.SUPPLY && !lens) Button(
+                { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
+                Modifier.fillMaxWidth().height(60.dp), shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(containerColor = Burgundy, contentColor = Color.White),
+            ) { Text("Prospektüs", style = MaterialTheme.typography.titleMedium) }
             if (medicine.form != BoxText.SUPPLY && !lens) CourseSection(
                 medicine.id, userName,
                 // Önce kutu onayı bitsin.
                 label = label.takeIf { scan == null && scanned == null },
                 onLabelUsed = onLabelUsed, onScanLabel = onScanLabel,
-                onLeaflet = { onLeaflet(lookup(barcode)?.shortName ?: medicine.name) },
+                request = reminder, onRequestHandled = { reminder = 0 },
             )
 
             val listed = lookup(barcode)?.let { BoxText.count(listOf(it.name)) } ?: 0
-            if (medicine.form != BoxText.SUPPLY) StockSection(item, listed)
+            if (medicine.form != BoxText.SUPPLY) StockSection(item, listed, askFull, onAskedFull)
 
             Text("Kutular", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (item.boxes.isNotEmpty()) Text(

@@ -120,6 +120,8 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                         onSetBox = { cabinet.setBox(id, it, me) },
                         onDeleteBox = { cabinet.deleteBox(it, me) },
                         onLeaflet = { leafletFrom = DETAIL + id; route = LEAFLET + it },
+                        askFull = cabinet.askFull == id,
+                        onAskedFull = { cabinet.askFull = "" },
                         label = cabinet.label.takeIf { cabinet.labelFor == id },
                         onLabelUsed = { cabinet.label = null },
                         onScanLabel = {

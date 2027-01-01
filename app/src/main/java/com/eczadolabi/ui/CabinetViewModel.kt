@@ -63,8 +63,12 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
         scanPicture = null
     }
 
+    /** Az önce kutu eklenen ilaç: detayda "kutu dolu mu" diye sorulur. */
+    var askFull by mutableStateOf("")
+
     fun addBoxes(id: String, boxes: List<BoxDraft>, profile: Profile) {
         clearScan()
+        askFull = id
         viewModelScope.launch { repo.addBoxes(id, boxes, profile) }
     }
 
