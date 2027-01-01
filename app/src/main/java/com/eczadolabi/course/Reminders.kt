@@ -11,7 +11,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import com.eczadolabi.MainActivity
+import com.eczadolabi.data.Allergy
+import com.eczadolabi.data.allergies
 import com.eczadolabi.data.db.AppDatabase
+import com.eczadolabi.data.isAllergy
+import com.eczadolabi.drug.DrugRepository
 import com.eczadolabi.data.db.Course
 import com.eczadolabi.data.db.Intake
 import java.time.LocalDate
@@ -112,6 +116,13 @@ object Reminders {
         val lens = Schedule.isLens(course.days)
         val change = LocalDate.ofEpochDay(course.startDay - course.days)
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val allergy = if (renewal || lens) "" else {
+            val db = AppDatabase.get(context)
+            val list = db.courses().all().firstOrNull { it.isAllergy && it.person == course.person }?.allergies.orEmpty()
+            val drugs = DrugRepository.get(context)
+            val atc = db.boxes().of(medicine.id).firstNotNullOfOrNull { drugs.db.byBarcode(it.barcode) }?.atc.orEmpty()
+            if (Allergy.matches(list, medicine.name, medicine.ingredient, atc).isEmpty()) "" else "⚠ Alerji uyarısı · "
+        }
         manager.notify(
             course.id.hashCode(),
             Notification.Builder(context, CHANNEL)
@@ -122,7 +133,7 @@ object Reminders {
                     else -> "İlaç zamanı: "
                 } + course.person)
                 .setContentText(
-                    "${medicine.name} ${medicine.strength}".trim() +
+                    allergy + "${medicine.name} ${medicine.strength}".trim() +
                         when {
                             renewal -> " · " + LocalDate.ofEpochDay(course.startDay).format(date)
                             lens -> " · " + change.format(date)
