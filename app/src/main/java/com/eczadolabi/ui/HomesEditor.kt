@@ -40,6 +40,8 @@ fun HomesEditor(onSelect: ((String) -> Unit)? = null) {
     val records by remember { db.intakes().observeAll() }.collectAsState(emptyList())
     val medicines by remember { db.medicines().observeActive() }.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
+    val added = records.filter { it.medicineId == HOME_MARK && !it.cancelled }
+    val list = homes(medicines.map { it.home } + added.map { storedHome(it.person) })
     var name by remember { mutableStateOf("") }
     val cabinet = rememberCabinetName()
     var renaming by remember { mutableStateOf<String?>(null) }
@@ -81,8 +83,6 @@ fun HomesEditor(onSelect: ((String) -> Unit)? = null) {
             },
         )
     }
-    val added = records.filter { it.medicineId == HOME_MARK && !it.cancelled }
-    val list = homes(medicines.map { it.home } + added.map { storedHome(it.person) })
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onSelect != null && list.size > 1) BigOutlinedButton("Tümü") { onSelect("") }
