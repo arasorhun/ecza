@@ -61,6 +61,15 @@
             android:turnScreenOn="true"
             tools:targetApi="27" />
 
+        <!-- Uygulamanın kendi APK'sını başka telefona göndermek için. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
+        </provider>
+
         <service android:name=".sync.SyncService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".sync.RestartJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".course.ReminderReceiver" android:exported="false" />

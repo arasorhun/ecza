@@ -52,6 +52,7 @@ fun FamilyScreen(me: Profile, vm: PairingViewModel, onBack: () -> Unit) {
         BackupCard(me)
         HomesCard()
         PeopleCard(me.name)
+        AboutFooter()
     }
 }
 

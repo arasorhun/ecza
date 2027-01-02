@@ -228,3 +228,7 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 ## 0.9.10
 1. Ayarlar > "Yeniden kurulum yedeği al".
 2. Temiz kurulumda "Yedekten yükle": ad, aile, ilaçlar ve hatırlatmalar geri gelmeli.
+
+## 1.0-beta.2
+1. Ayarların en altında yapan ve sürüm yazısı.
+2. "Uygulamayı başka telefona gönder" (Quick Share) ile diğer telefonda güncelleme; veriler kalmalı.

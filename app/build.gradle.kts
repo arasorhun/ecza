@@ -12,8 +12,8 @@ android {
         applicationId = "com.eczadolabi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "1.0-beta.1"
+        versionCode = 38
+        versionName = "1.0-beta.2"
     }
     // debug: depodaki herkese açık test anahtarı. Yayın için KULLANILMAZ.
     // release: anahtar yalnız GitHub Actions gizli değerlerinden gelir, depoda durmaz.
