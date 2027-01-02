@@ -34,7 +34,8 @@ data class ScanInfo(
 )
 
 object BoxText {
-    private val STRENGTH = Regex("""\b\d+([.,]\d+)?\s?(mg|mcg|µg|g|ml|iu)(\s?/\s?\d*([.,]\d+)?\s?(ml|g|doz))?(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    /** Bileşik dozlar bütün alınır: "120 mg/2,5 mg", "500/30/1.25 mg", "250 mg/5 ml". */
+    private val STRENGTH = Regex("""\b\d+([.,]\d+)?(\s?/\s?\d+([.,]\d+)?)*\s?(mg|mcg|µg|g|ml|iu)(\s?/\s?(\d+([.,]\d+)?)?\s?(mg|mcg|µg|g|ml|iu|doz))*(?![\p{L}])""", RegexOption.IGNORE_CASE)
     private val DATE = Regex("""(?<!\d)(0[1-9]|1[0-2])\s?[/.\-]\s?(20[2-4]\d)(?!\d)""")
     /** Lens ve tıbbi cihaz kutuları: "EXP 2028-05-31". */
     private val ISO_DATE = Regex("""(?<!\d)(20[2-4]\d)\s?[/.\-]\s?(0[1-9]|1[0-2])\s?[/.\-]\s?(0[1-9]|[12]\d|3[01])(?!\d)""")

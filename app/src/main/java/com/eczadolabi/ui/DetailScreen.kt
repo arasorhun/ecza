@@ -120,6 +120,10 @@ fun DetailScreen(
                 }
                 if (medicine.form != BoxText.SUPPLY && medicine.form != BoxText.LENS) ReminderMenu({ reminder = it }, onScanLabel)
             }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val hidden by remember { com.eczadolabi.data.db.AppDatabase.get(context).courses().observeAll() }.collectAsState(emptyList())
+            val owners = hidden.firstOrNull { it.id == "kimin-${medicine.id}" }?.times.orEmpty()
+            if (owners.isNotEmpty()) Text("👤 ${owners.replace(",", ", ")}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             // Flaster gibi malzemeler içilmez.
             val lens = medicine.form == BoxText.LENS
             val allergic = allergyMatches(medicine, item.boxes.map { it.barcode })
@@ -172,7 +176,7 @@ fun DetailScreen(
                     Info(Icons.AutoMirrored.Filled.List, "Barkod", barcode)
                     Info(Icons.Filled.DateRange, "SKT", nearest)
                     Info(Icons.Filled.CheckCircle, "Stok", "${item.boxes.size} kutu")
-                    Info(Icons.Filled.Home, "Ev", com.eczadolabi.data.homeName(medicine.home))
+                    Info(Icons.Filled.Home, "Ev", homeLabel(com.eczadolabi.data.homeName(medicine.home), rememberCabinetName()))
                 }
             }
             }

@@ -61,7 +61,30 @@ fun AllergyAsk(userName: String) {
     val me = personName(userName)
     val loaded = courses ?: return
     var closed by remember { mutableStateOf(false) }
-    if (!closed && loaded.none { it.isAllergy && it.person == me }) AllergyDialog(me, emptyList()) { closed = true }
+    var detail by remember { mutableStateOf(false) }
+    val prefs = remember { context.getSharedPreferences("sync", 0) }
+    val scope = rememberCoroutineScope()
+    if (closed || prefs.getBoolean("allergySkipped", false) || loaded.any { it.isAllergy && it.person == me }) return
+    fun skip() {
+        prefs.edit().putBoolean("allergySkipped", true).apply()
+        closed = true
+    }
+    if (detail) AllergyDialog(me, emptyList()) { skip() }
+    else AlertDialog(
+        onDismissRequest = { closed = true },
+        title = { Text("Bilinen bir ilaç alerjiniz var mı?") },
+        text = { Text("İsteğe bağlı. Sonra Ayarlar > İlaç kullananlar bölümünden de girilebilir.") },
+        confirmButton = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigButton("Yok, devam") {
+                    scope.launch { db.saveAllergies(me, emptyList(), prefs.getString("deviceId", "").orEmpty()) }
+                    closed = true
+                }
+                BigOutlinedButton("Var") { detail = true }
+                BigOutlinedButton("Şimdi geç") { skip() }
+            }
+        },
+    )
 }
 
 @Composable

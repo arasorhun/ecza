@@ -46,6 +46,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.eczadolabi.data.Profile
+import com.eczadolabi.data.db.AppDatabase
+import com.eczadolabi.data.ownerId
+import com.eczadolabi.data.owners
 import com.eczadolabi.data.Item
 import com.eczadolabi.search.TurkishSearch
 import com.eczadolabi.sync.SyncStatus
@@ -98,10 +101,6 @@ fun Home(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Merhaba, ${me.name}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        me.cabinetName, style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                    )
                 }
                 FilledTonalIconButton(onFamily) { Icon(Icons.Filled.Person, "Aile ve ayarlar") }
             }
@@ -365,6 +364,10 @@ private fun MedicineCard(item: Item, warning: String = "", onClick: () -> Unit) 
                     medicine.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                val context = LocalContext.current
+                val courses by remember { AppDatabase.get(context).courses().observeAll() }.collectAsState(emptyList())
+                val owners = courses.firstOrNull { it.id == ownerId(medicine.id) }?.owners.orEmpty()
+                if (owners.isNotEmpty()) Text("👤 ${owners.joinToString()}", fontWeight = FontWeight.Bold)
                 val details = listOf(medicine.home, medicine.form, "${item.boxes.size} kutu").filter { it.isNotEmpty() }.joinToString(" · ")
                 Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(text, color = if (color == Green) MaterialTheme.colorScheme.onSurfaceVariant else color)

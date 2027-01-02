@@ -17,6 +17,9 @@ import com.eczadolabi.data.MedicineDraft
 import com.eczadolabi.data.MedicineRepository
 import com.eczadolabi.data.Profile
 import com.eczadolabi.data.db.AppDatabase
+import com.eczadolabi.data.db.Intake
+import com.eczadolabi.data.saveOwners
+import java.util.UUID
 import com.eczadolabi.data.rememberCapacity
 import com.eczadolabi.data.saveStock
 import kotlinx.coroutines.flow.SharingStarted
@@ -88,7 +91,8 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
     var label by mutableStateOf<LabelInfo?>(null)
     var labelFor by mutableStateOf("")
 
-    fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile, full: Int = 0, onSaved: (String) -> Unit = {}) {
+    fun save(id: String?, draft: MedicineDraft, usePhoto: Boolean, profile: Profile, full: Int = 0, left: Int = -1,
+        owners: List<String>? = null, onSaved: (String) -> Unit = {}) {
         val picture = scanPicture.takeIf { usePhoto }
         val found = capacity
         capacity = 0
@@ -99,8 +103,19 @@ class CabinetViewModel(app: Application) : AndroidViewModel(app) {
             if (full > 0) {
                 val app = getApplication<Application>()
                 val deviceId = app.getSharedPreferences("sync", 0).getString("deviceId", "").orEmpty()
-                AppDatabase.get(app).saveStock(saved, full * draft.boxes.size, full, 0, deviceId)
+                AppDatabase.get(app).saveStock(saved, if (left >= 0) left else full * draft.boxes.size, full, 0, deviceId)
             } else rememberCapacity(saved, found)
+            if (owners != null) {
+                val app = getApplication<Application>()
+                val deviceId = app.getSharedPreferences("sync", 0).getString("deviceId", "").orEmpty()
+                val db = AppDatabase.get(app)
+                // Yeni yazılan ad kişi listesine de girer.
+                val known = db.intakes().all().filter { it.medicineId == "" && !it.cancelled }.map { it.person }
+                owners.filter { it !in known }.forEach {
+                    db.intakes().upsert(Intake("kisi-el-${UUID.randomUUID()}", "", it, System.currentTimeMillis(), false))
+                }
+                db.saveOwners(saved, owners, deviceId)
+            }
             onSaved(saved)
         }
     }

@@ -236,3 +236,6 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 ## 1.0-beta.3
 1. Bütün telefonlara beta.3 kurulur (gönder düğmesiyle).
 2. Sonraki sürüm bir telefona kurulunca diğerlerinde "Ailede yeni sürüm var" çıkar; Wi-Fi ve Bluetooth'la indirip kurulur.
+
+## 1.0-beta.5
+Alerji sorusu (Yok / Var / Şimdi geç), dolap adı değiştirme, kayıtta kalan adet, kimin ilacı, bileşik doz, açılır ayarlar.

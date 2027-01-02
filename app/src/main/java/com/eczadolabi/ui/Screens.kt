@@ -60,8 +60,9 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
     val shownHome = if (home in homeList && homeList.size > 1) home else ""
     val shown = if (shownHome.isEmpty()) items else items?.filter { homeName(it.medicine.home) == shownHome }
     val homeCard: @Composable () -> Unit = {
+        val cabinetName = rememberCabinetName()
         HomeSelector(
-            shownHome.ifEmpty { if (homeList.size > 1) "Tüm dolaplar" else homeList.first() },
+            homeLabel(shownHome.ifEmpty { if (homeList.size > 1) "Tüm dolaplar" else homeList.first() }, cabinetName),
             shown.orEmpty().count { it.medicine.form != com.eczadolabi.scan.BoxText.SUPPLY },
         ) { choosingHome = true }
     }
@@ -220,8 +221,8 @@ fun App(pairing: PairingViewModel, cabinet: CabinetViewModel) {
                             },
                             startHome = shownHome,
                             scannedCount = cabinet.capacity,
-                        ) { draft, usePhoto, full ->
-                            cabinet.save(id, draft, usePhoto, me, full) { saved ->
+                        ) { draft, usePhoto, full, left, owners ->
+                            cabinet.save(id, draft, usePhoto, me, full, left, owners) { saved ->
                                 // Etiket okunduysa doğrudan o ilacın hatırlatma ekranı açılır.
                                 if (cabinet.label != null) {
                                     cabinet.labelFor = saved

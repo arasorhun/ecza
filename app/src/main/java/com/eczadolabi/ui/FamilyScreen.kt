@@ -44,14 +44,15 @@ fun FamilyScreen(me: Profile, vm: PairingViewModel, onBack: () -> Unit) {
             IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
             Text("Ayarlar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
-        Text(me.cabinetName, style = MaterialTheme.typography.headlineSmall)
+        Text(rememberCabinetName(), style = MaterialTheme.typography.headlineSmall)
         Text("${me.name} · ${if (me.admin) "yönetici" else "üye"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SyncCard(me, vm)
+        // Sık gerekenler açık; ötekiler dokununca genişler.
         PairScreen(state, vm, canInvite = true)
-        DrugCard()
-        BackupCard(me)
-        HomesCard()
-        PeopleCard(me.name)
+        Expandable("Eşitleme") { SyncCard(me, vm) }
+        Expandable("Dolaplar ve dolap adı") { HomesCard() }
+        Expandable("İlaç kullananlar ve alerjiler") { PeopleCard(me.name) }
+        Expandable("İlaç listesi güncelleme") { DrugCard() }
+        Expandable("Yedekleme") { BackupCard(me) }
         AboutFooter()
     }
 }

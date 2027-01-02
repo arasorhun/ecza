@@ -27,6 +27,10 @@ import androidx.compose.ui.unit.dp
 import com.eczadolabi.data.BoxDraft
 import com.eczadolabi.data.Item
 import com.eczadolabi.data.MedicineDraft
+import com.eczadolabi.data.db.AppDatabase
+import com.eczadolabi.data.ownerId
+import com.eczadolabi.data.owners
+import com.eczadolabi.data.personName
 import com.eczadolabi.data.homeName
 import com.eczadolabi.data.homes
 import com.eczadolabi.data.storedHome
@@ -55,14 +59,15 @@ fun MedicineForm(
     startHome: String = "",
     /** Kameranın kutuda okuduğu adet. */
     scannedCount: Int = 0,
-    /** Üçüncü değer: yeni kayıtta kutu doluysa bir kutudaki adet, değilse 0. */
-    onSave: (MedicineDraft, Boolean, Int) -> Unit,
+    /** Bir kutudaki adet (0: sorulmadı), toplam kalan (-1: dolu), ilacın sahipleri (null: değişmedi). */
+    onSave: (MedicineDraft, Boolean, Int, Int, List<String>?) -> Unit,
 ) {
     val medicine = existing?.medicine
     var home by rememberSaveable { mutableStateOf(homeName(medicine?.home ?: storedHome(startHome))) }
     val addedHomes = rememberAddedHomes()
     var otherHome by rememberSaveable { mutableStateOf("") }
     var typingHome by rememberSaveable { mutableStateOf(false) }
+    val cabinetName = rememberCabinetName()
     val chosenHome = if (typingHome && otherHome.isNotBlank()) storedHome(otherHome) else storedHome(home)
     var name by rememberSaveable { mutableStateOf(medicine?.name.orEmpty()) }
     var strength by rememberSaveable { mutableStateOf(medicine?.strength.orEmpty()) }
@@ -152,8 +157,20 @@ fun MedicineForm(
     fun ready() = boxes.map { it.copy(expiry = normalizeExpiry(it.expiry).orEmpty()) }
     /** Kaydederken kutunun dolu olup olmadığı soruluyorsa bir kutudaki adet. */
     var full by remember { mutableStateOf(0) }
-    fun finish(capacity: Int) =
-        onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, ready(), removed, chosenHome), newPhoto, capacity)
+    var owners by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var otherOwner by rememberSaveable { mutableStateOf("") }
+    var counting by rememberSaveable { mutableStateOf(false) }
+    var remaining by rememberSaveable { mutableStateOf("") }
+    val db = remember { AppDatabase.get(context) }
+    val courses by remember { db.courses().observeAll() }.collectAsState(emptyList())
+    val records by remember { db.intakes().observeAll() }.collectAsState(emptyList())
+    val chosenOwners = owners ?: courses.firstOrNull { medicine != null && it.id == ownerId(medicine.id) }?.owners.orEmpty()
+    val people = (records.filter { it.medicineId == "" && !it.cancelled }.map { it.person } + chosenOwners).distinct().sorted()
+    fun finish(capacity: Int, left: Int = -1) {
+        val typed = personName(otherOwner)
+        val all = if (typed.isEmpty()) owners else ArrayList((chosenOwners + typed).distinct())
+        onSave(MedicineDraft(name, ingredient, strength, form, manufacturer, note, ready(), removed, chosenHome), newPhoto, capacity, left, all)
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -188,13 +205,26 @@ fun MedicineForm(
                     ) { Text("Ona kutu olarak ekle") }
                 }
             }
+            if (form != BoxText.SUPPLY) {
+                Text("Kimin ilacı? (isteğe bağlı)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    people.forEach { person ->
+                        FilterChip(
+                            person in chosenOwners,
+                            { owners = ArrayList(if (person in chosenOwners) chosenOwners - person else chosenOwners + person) },
+                            { Text(person) }, Modifier.height(48.dp),
+                        )
+                    }
+                }
+                Field("Listede yoksa adını yazın", otherOwner) { otherOwner = it.take(30) }
+            }
             Text("Hangi evde?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 homes(all.map { it.medicine.home } + addedHomes + storedHome(home)).forEach { option ->
                     FilterChip(
                         selected = !typingHome && home == option,
                         onClick = { home = option; typingHome = false },
-                        label = { Text(option) },
+                        label = { Text(homeLabel(option, cabinetName)) },
                         modifier = Modifier.height(48.dp),
                     )
                 }
@@ -337,17 +367,44 @@ fun MedicineForm(
         )
     }
 
-    if (full > 0) AlertDialog(
+    if (full > 0 && !counting) AlertDialog(
         onDismissRequest = { full = 0 },
         title = { Text("Kutudan hiç kullanıldı mı?") },
         text = { Text("Bir kutuda $full adet görünüyor.") },
         confirmButton = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigButton("Hayır, kutu dolu") { val size = full; full = 0; finish(size) }
-                BigOutlinedButton("Kullanıldı / bilmiyorum") { full = 0; finish(0) }
+                BigOutlinedButton("Kullanıldı, kalanı yazayım") { remaining = ""; counting = true }
+                BigOutlinedButton("Bilmiyorum") { full = 0; finish(0) }
             }
         },
     )
+
+    if (full > 0 && counting) {
+        val most = full * boxes.size.coerceAtLeast(1)
+        val left = remaining.toIntOrNull()
+        AlertDialog(
+            onDismissRequest = { counting = false },
+            title = { Text(if (boxes.size > 1) "Toplam kaç adet kaldı?" else "Kutuda kaç adet kaldı?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        remaining, { remaining = it.filter(Char::isDigit).take(3) }, Modifier.fillMaxWidth(), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    if (left != null && left > most) Text("En çok $most olabilir.", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (left != null && left <= most) BigButton("Kaydet") {
+                        val size = full; full = 0; counting = false; finish(size, left)
+                    }
+                    BigOutlinedButton("Geri") { counting = false }
+                }
+            },
+        )
+    }
 
     if (confirmDelete && onDelete != null) AlertDialog(
         onDismissRequest = { confirmDelete = false },
