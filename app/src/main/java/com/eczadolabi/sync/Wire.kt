@@ -99,6 +99,8 @@ class SecureChannel private constructor(
         private val MAGIC = "ECZ6".toByteArray()
         const val MODE_SYNC: Byte = 1
         const val MODE_JOIN: Byte = 2
+        /** Aile telefonundan yeni sürümü indirme. Yalnız yeni sürüm bildiren telefona açılır. */
+        const val MODE_UPDATE: Byte = 3
 
         fun client(link: Link, mode: Byte, secret: String): SecureChannel {
             val mine = Crypto.random(16)

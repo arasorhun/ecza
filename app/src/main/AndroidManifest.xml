@@ -32,6 +32,8 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Aile telefonundan indirilen güncellemeyi kurabilmek için; kurulumu yine kullanıcı onaylar. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Kapalıyken de eşitleyebilmek için; kullanıcıya sistem penceresiyle sorulur. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 

@@ -112,6 +112,7 @@ fun Home(
             if (drugStatus.broken.isNotEmpty()) BrokenNotice(drugStatus)
         }
         item { homeCard() }
+        item { UpdateCard() }
         item { UpcomingCard(all, onOpen) }
         item {
             Card(

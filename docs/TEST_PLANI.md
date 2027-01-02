@@ -232,3 +232,7 @@ Her senaryo için bağlantı süresini de not edin. Hata olursa ekrandaki mesaj�
 ## 1.0-beta.2
 1. Ayarların en altında yapan ve sürüm yazısı.
 2. "Uygulamayı başka telefona gönder" (Quick Share) ile diğer telefonda güncelleme; veriler kalmalı.
+
+## 1.0-beta.3
+1. Bütün telefonlara beta.3 kurulur (gönder düğmesiyle).
+2. Sonraki sürüm bir telefona kurulunca diğerlerinde "Ailede yeni sürüm var" çıkar; Wi-Fi ve Bluetooth'la indirip kurulur.

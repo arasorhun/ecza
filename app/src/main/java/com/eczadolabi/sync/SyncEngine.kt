@@ -17,14 +17,17 @@ import com.eczadolabi.course.Reminders
 import com.eczadolabi.data.Profile
 import com.eczadolabi.data.ProfileRepository
 import com.eczadolabi.data.db.AppDatabase
+import com.eczadolabi.data.db.Course
 import com.eczadolabi.data.db.Intake
 import com.eczadolabi.data.personName
 import com.eczadolabi.pairing.Invite
 import com.eczadolabi.pairing.InviteGate
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 fun nearbyPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= 33 -> arrayOf(
@@ -47,6 +50,15 @@ data class SyncStatus(
     val lastPeer: String = "",
     val lastVia: String = "",
 )
+
+/** Aileden güncelleme indirme durumu. */
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Searching : UpdateState
+    data class Downloading(val percent: Int) : UpdateState
+    data class Ready(val file: File) : UpdateState
+    data object Failed : UpdateState
+}
 
 sealed interface JoinResult {
     data class Ok(val peer: String, val via: String) : JoinResult
@@ -74,6 +86,17 @@ class SyncEngine private constructor(private val context: Context) {
         )
     )
     val status = _status.asStateFlow()
+
+    private val versionCode = context.packageManager.getPackageInfo(context.packageName, 0).let {
+        @Suppress("DEPRECATION") it.versionCode
+    }
+    private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val update = _update.asStateFlow()
+    /** Süren APK aktarımı varken radyolar yeniden başlatılmaz. */
+    private val transfers = AtomicInteger()
+    /** Wi-Fi'de duyulan aile telefonları: cihaz kimliği -> (adres, kapı). */
+    private val hosts = ConcurrentHashMap<String, Pair<String, Int>>()
+    private var updateWait: Pair<String, CompletableDeferred<Link>>? = null
 
     private var visible = false
     /** Uygulama arkadayken de eşitle (bildirimli hizmetle). Ayarlardan kapatılabilir. */
@@ -117,7 +140,10 @@ class SyncEngine private constructor(private val context: Context) {
             profiles.profile.collect {
                 val changed = me?.key != it?.key
                 me = it
-                if (it != null && it.cabinetId.isNotEmpty()) saveOwnName(it)
+                if (it != null && it.cabinetId.isNotEmpty()) {
+                    saveOwnName(it)
+                    saveOwnVersion(it)
+                }
                 if (changed && running) restart()
                 // Telefon açılışında veritabanına bakmadan karar verebilmek için.
                 if (it != null) prefs.edit().putBoolean("paired", it.key.isNotEmpty()).putString("deviceId", it.deviceId).apply()
@@ -151,6 +177,85 @@ class SyncEngine private constructor(private val context: Context) {
         val id = "kisi-${profile.deviceId}"
         val name = personName(profile.name)
         if (dao.find(id)?.person != name) dao.upsert(Intake(id, "", name, System.currentTimeMillis(), false))
+    }
+
+    /** Sürümümüz ailedeki diğer telefonlara eşitlemeyle gider (eski sürümler "bitmiş" satırı yok sayar). */
+    private suspend fun saveOwnVersion(profile: Profile) {
+        val dao = AppDatabase.get(context).courses()
+        val id = VERSION_PREFIX + profile.deviceId
+        val old = dao.find(id)
+        if (old?.times == versionCode.toString()) return
+        val now = System.currentTimeMillis()
+        dao.upsert(
+            Course(
+                id, "", personName(profile.name), "", versionCode.toString(), 0, 0, true,
+                old?.createdAt ?: now, now, profile.deviceId, (old?.version ?: 0) + 1,
+            )
+        )
+    }
+
+    /** Daha yeni sürümü olan aile telefonlarından birinden APK'yı indirir. */
+    fun downloadUpdate(from: Set<String>) {
+        if (_update.value is UpdateState.Searching || _update.value is UpdateState.Downloading) return
+        _update.value = UpdateState.Searching
+        scope.launch {
+            val target = File(File(context.cacheDir, "share").apply { mkdirs() }, "guncelleme.apk")
+            if (nearby == null && bluetoothReady()) restart()
+            transfers.incrementAndGet()
+            var done = false
+            try {
+                val end = SystemClock.elapsedRealtime() + 90_000
+                while (!done && SystemClock.elapsedRealtime() < end) {
+                    for (device in from) {
+                        done = fetchByWifi(device, target) || fetchByBluetooth(device, target)
+                        if (done) break
+                    }
+                    if (!done) {
+                        _update.value = UpdateState.Searching
+                        delay(2_000)
+                    }
+                }
+            } finally {
+                transfers.decrementAndGet()
+                _update.value = if (done && isNewerApk(target)) UpdateState.Ready(target) else UpdateState.Failed
+            }
+        }
+    }
+
+    private suspend fun fetchByWifi(device: String, target: File): Boolean {
+        val (host, port) = hosts[device] ?: return false
+        return withContext(Dispatchers.IO) {
+            runCatching { SocketLink.connect(host, port).use { fetch(it, target) } }.isSuccess
+        }
+    }
+
+    private suspend fun fetchByBluetooth(device: String, target: File): Boolean {
+        val radio = nearby ?: return false
+        val endpoint = seen[device]?.first ?: return false
+        if (!busy.add("bt:$endpoint")) return false
+        val waiting = CompletableDeferred<Link>()
+        updateWait = endpoint to waiting
+        return try {
+            radio.connect(endpoint, me?.deviceId.orEmpty())
+            val link = withTimeoutOrNull(20_000) { waiting.await() } ?: return false
+            withContext(Dispatchers.IO) { runCatching { link.use { fetch(it, target) } }.isSuccess }
+        } finally {
+            updateWait = null
+            busy.remove("bt:$endpoint")
+        }
+    }
+
+    private fun fetch(link: Link, target: File) {
+        val key = me?.key?.ifEmpty { null } ?: throw IOException("Aile yok")
+        val channel = SecureChannel.client(link, SecureChannel.MODE_UPDATE, key)
+        UpdateTransfer.fetch(channel, target) { _update.value = UpdateState.Downloading(it) }
+    }
+
+    /** İmzayı Android kurarken denetler; burada yalnız doğru ve yeni uygulama mı diye bakılır. */
+    private fun isNewerApk(file: File): Boolean {
+        val info = context.packageManager.getPackageArchiveInfo(file.path, 0) ?: return false
+        @Suppress("DEPRECATION")
+        return info.packageName == context.packageName && info.versionCode > versionCode
     }
 
     fun onVisible() {
@@ -192,7 +297,7 @@ class SyncEngine private constructor(private val context: Context) {
 
     /** İzin ya da Bluetooth durumu değiştiğinde de çağrılır. */
     fun restart() {
-        if (joining) return
+        if (joining || transfers.get() > 0) return
         stop()
         if (!running) return
         server = runCatching { LanServer(::serve) }.getOrNull()
@@ -261,6 +366,15 @@ class SyncEngine private constructor(private val context: Context) {
                 if (mode == SecureChannel.MODE_JOIN) gate?.takeIf { it.open }?.invite?.secret
                 else profile.key.ifEmpty { null }
             }
+            if (mode == SecureChannel.MODE_UPDATE) {
+                transfers.incrementAndGet()
+                try {
+                    UpdateTransfer.serve(channel, File(context.applicationInfo.sourceDir))
+                } finally {
+                    transfers.decrementAndGet()
+                }
+                return
+            }
             val via = if (link is SocketLink) "Wi-Fi" else "Bluetooth"
             val peer = SyncSession.server(channel, profile.name, store) {
                 if (mode != SecureChannel.MODE_JOIN) null
@@ -294,7 +408,9 @@ class SyncEngine private constructor(private val context: Context) {
     private fun onBeacon(beacon: Beacon, host: String) {
         val profile = me ?: return
         if (profile.key.isEmpty() || beacon.tag != Crypto.tag(profile.key)) return
-        if (beacon.deviceId == profile.deviceId || beacon.digest == digest) return
+        if (beacon.deviceId == profile.deviceId) return
+        hosts[beacon.deviceId] = host to beacon.port
+        if (beacon.digest == digest) return
         val now = SystemClock.elapsedRealtime()
         if (now - (lastTry[beacon.deviceId] ?: 0) < 4_000 || !busy.add(beacon.deviceId)) return
         lastTry[beacon.deviceId] = now
@@ -338,6 +454,11 @@ class SyncEngine private constructor(private val context: Context) {
     }
 
     private fun onNearbyLink(link: Link, incoming: Boolean, endpoint: String) {
+        val wait = updateWait
+        if (!incoming && wait != null && wait.first == endpoint) {
+            wait.second.complete(link)
+            return
+        }
         val joining = wantedEndpoint
         if (!incoming && joining != null) {
             joining.complete(link)
@@ -452,6 +573,8 @@ class SyncEngine private constructor(private val context: Context) {
         }
 
     companion object {
+        const val VERSION_PREFIX = "surum-"
+
         @Volatile private var instance: SyncEngine? = null
 
         /** Ana iş parçacığından çağrılır. */
